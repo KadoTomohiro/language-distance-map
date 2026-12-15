@@ -1,12 +1,15 @@
 # データ取得からJSON生成までを順に実行する
 PY ?= python
 
-.PHONY: all fetch join distances layout export clean
+.PHONY: all fetch speakers join distances layout export clean
 
-all: fetch join distances layout export
+all: fetch speakers join distances layout export
 
-fetch:      ## ASJP / Grambank / Glottolog / Wikidata を data/raw に取得
+fetch:      ## ASJP / Grambank / Glottolog を data/raw に取得
 	$(PY) -m pipeline.fetch
+
+speakers:   ## Wikidataから話者数を取得
+	$(PY) -m pipeline.speakers
 
 join:       ## Glottocodeで突合し言語表を作る
 	$(PY) -m pipeline.join
