@@ -269,8 +269,10 @@ function positions() {
 function colorOf(d) {
   const c = byId.get(S.center);
   if (d.id === S.center) return "var(--blue)";
+  // 日本語と英語は中心でなくても常に色を付ける（同じ語族の色より優先）
+  if (d.id === "nucl1643") return "var(--amber)";
+  if (d.id === "stan1293") return "var(--red)";
   if (c && d.family === c.family && d.family) return "var(--green)";
-  if (d.id === "stan1293" && S.center !== "stan1293") return "var(--red)";
   return "var(--dot)";
 }
 
@@ -370,6 +372,7 @@ function axes(P, animate) {
 function legend() {
   const c = byId.get(S.center);
   const items = [["var(--blue)", label(c)], ["var(--green)", `同じ語族（${c.family || "なし"}）`]];
+  if (S.center !== "nucl1643") items.push(["var(--amber)", "日本語"]);
   if (S.center !== "stan1293") items.push(["var(--red)", "英語"]);
   items.push(["var(--dot)", "その他のメイン言語"], ["var(--faint)", "背景の言語（約2,200。散布図では範囲内のみ）"]);
   let html = items.map(([col, t]) => `<span><i style="background:${col}"></i>${esc(t)}</span>`).join("");
