@@ -5,7 +5,7 @@ PY ?= python
 
 all: fetch speakers join select distances layout export
 
-fetch:      ## ASJP / Grambank / Glottolog を data/raw に取得
+fetch:      ## ASJP / Grambank / Glottolog / WALS を data/raw に取得
 	$(PY) -m pipeline.fetch
 
 speakers:   ## Wikidataから話者数を取得

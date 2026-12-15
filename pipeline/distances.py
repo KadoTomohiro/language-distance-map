@@ -14,6 +14,15 @@
   両言語で値がある特徴のうち、値が異なる特徴の割合（×100）。
   共通特徴が MIN_SHARED_FEATURES 未満のペアは欠損とする。
 
+文法距離の補完（WALS）
+  Grambankにない言語（スペイン語・ドイツ語など）は、同じ語族のGrambankの言語の中から
+  WALSの特徴が最も似ている言語を最大 WALS_K 個探し、そのGrambankの値の多数決で
+  Grambankの特徴を推定する。推定した特徴で、他の言語と同じ方法で距離を計算する。
+  語族で候補を絞るのは、WALSの特徴数が少ない言語では語族の違う言語が偶然似て見えるため。
+  WALSの特徴が MIN_WALS_FEATURES 未満の言語、WALSにない言語は欠損のままにする。
+  （WALS距離をそのまま一次式でGrambankに換算する方法は相関が r≈0.2 と弱く採らなかった）
+  grammar_source: 0=Grambank, 1=WALSで推定した言語を含む, -1=欠損
+
 出力（data/interim/、git管理外）:
   distances.npz  codes, lexical, grammar, lexical_shared, grammar_shared
 """
@@ -27,6 +36,9 @@ from .config import PROCESSED, RAW, ROOT
 INTERIM = ROOT / "data" / "interim"
 MIN_SHARED_CONCEPTS = 20
 MIN_SHARED_FEATURES = 50
+WALS_K = 5
+MIN_WALS_FEATURES = 10
+MIN_SHARED_WALS = 8  # 近傍探しで比べるのに必要な共通WALS特徴数
 
 
 def target_languages() -> pd.DataFrame:
@@ -93,13 +105,10 @@ def ldnd(table: list[list[str]]) -> tuple[np.ndarray, np.ndarray]:
     return out, cnt
 
 
-def grambank_distance(langs: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    values = pd.read_csv(RAW / "grambank/cldf/values.csv", usecols=["Language_ID", "Parameter_ID", "Value"], low_memory=False)
-    values = values[values["Value"].astype(str) != "?"]
-    wide = values.pivot(index="Language_ID", columns="Parameter_ID", values="Value")
-    wide = wide.reindex(langs["grambank_id"])
+def mismatch_distance(wide: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """言語×特徴の表から、共通特徴のうち値が異なる割合(×100)と共通特徴数を返す。"""
     v = wide.to_numpy(dtype=object)
-    n = len(langs)
+    n = v.shape[0]
     diff = np.zeros((n, n))
     shared = np.zeros((n, n))
     for j in range(v.shape[1]):
@@ -112,9 +121,78 @@ def grambank_distance(langs: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
         shared += both
     with np.errstate(invalid="ignore", divide="ignore"):
         out = 100 * diff / shared
-    out[shared < MIN_SHARED_FEATURES] = np.nan
-    np.fill_diagonal(out, np.where(langs["in_grambank"], 0, np.nan))
     return out, shared
+
+
+def grambank_table() -> pd.DataFrame:
+    values = pd.read_csv(RAW / "grambank/cldf/values.csv", usecols=["Language_ID", "Parameter_ID", "Value"], low_memory=False)
+    values = values[values["Value"].astype(str) != "?"]
+    return values.pivot(index="Language_ID", columns="Parameter_ID", values="Value")
+
+
+def wals_table() -> pd.DataFrame:
+    """言語レベルのGlottocode × WALS特徴。1言語に複数の記録があれば値が最も多いもの。"""
+    wl = pd.read_csv(RAW / "wals/cldf/languages.csv")
+    values = pd.read_csv(RAW / "wals/cldf/values.csv", usecols=["Language_ID", "Parameter_ID", "Value"])
+    g = pd.read_csv(RAW / "glottolog/cldf/languages.csv", low_memory=False).set_index("ID")
+    code = wl["Glottocode"]
+    wl["glottocode"] = code.map(g["Language_ID"]).where(code.map(g["Level"]) == "dialect", code)
+    wl["n"] = wl["ID"].map(values.groupby("Language_ID").size()).fillna(0)
+    rep = wl.dropna(subset=["glottocode"]).sort_values("n", ascending=False).drop_duplicates("glottocode")
+    wide = values.pivot(index="Language_ID", columns="Parameter_ID", values="Value")
+    wide = wide.reindex(rep["ID"])
+    wide.index = rep["glottocode"].values
+    return wide
+
+
+def impute_grambank(langs: pd.DataFrame, gb: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict]:
+    """Grambankにない対象言語のGrambank特徴を、WALSで似ている言語の多数決で推定する。"""
+    wals = wals_table()
+    gb_langs = langs[langs["in_grambank"]]
+    gb_codes = [c for c in gb_langs["glottocode"] if c in wals.index]
+    ref = wals.loc[gb_codes]
+    family = langs.set_index("glottocode")["family_id"]
+    ref_family = family.reindex(gb_codes).to_numpy()
+    ref_gb = gb.reindex(gb_langs.set_index("glottocode").loc[gb_codes, "grambank_id"])
+    ref_gb.index = gb_codes
+    imputed, neighbors = {}, {}
+    for code in langs.loc[~langs["in_grambank"], "glottocode"]:
+        if code not in wals.index:
+            continue
+        x = wals.loc[code]
+        if x.notna().sum() < MIN_WALS_FEATURES:
+            continue
+        both = ref.notna() & x.notna().to_numpy()[None, :]
+        shared = both.sum(axis=1)
+        diff = (both & (ref != x.to_numpy()[None, :])).sum(axis=1)
+        dist = (diff / shared).where((shared >= MIN_SHARED_WALS) & (ref_family == family[code]))
+        nn = dist.dropna().nsmallest(WALS_K).index
+        if len(nn) == 0:
+            continue
+        # 多数決。同数のときは最もWALSが近い言語の値を採る
+        votes = ref_gb.loc[nn]
+        mode = votes.mode(axis=0, dropna=True)
+        tie = mode.notna().sum(axis=0) > 1
+        val = mode.iloc[0].where(~tie, votes.iloc[0])
+        imputed[code] = val
+        neighbors[code] = list(nn)
+    rows = pd.DataFrame(imputed).T
+    return rows, pd.Series(neighbors, dtype=object), {"k": WALS_K}
+
+
+def grammar_distance(langs: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.Series]:
+    gb = grambank_table()
+    rows, neighbors, _ = impute_grambank(langs, gb)
+    table = gb.reindex(langs["grambank_id"])
+    table.index = langs["glottocode"].values
+    table.loc[rows.index, rows.columns] = rows
+    out, shared = mismatch_distance(table)
+    out[shared < MIN_SHARED_FEATURES] = np.nan
+    has = langs["in_grambank"].to_numpy() | langs["glottocode"].isin(rows.index).to_numpy()
+    np.fill_diagonal(out, np.where(has, 0, np.nan))
+    imputed = langs["glottocode"].isin(rows.index).to_numpy()
+    source = np.where(np.isnan(out), -1, (imputed[:, None] | imputed[None, :]).astype(np.int8)).astype(np.int8)
+    return out, shared, source, neighbors
 
 
 def main() -> None:
@@ -123,14 +201,22 @@ def main() -> None:
     _, table = asjp_word_table(langs)
     lex, lex_shared = ldnd(table)
     print("語彙距離: 完了")
-    gram, gram_shared = grambank_distance(langs)
-    print("文法距離: 完了")
+    gram, gram_shared, gram_source, neighbors = grammar_distance(langs)
+    print(f"文法距離: 完了（WALSで推定 {len(neighbors)} 言語）")
+    names = langs.set_index("glottocode")["name"]
+    pd.DataFrame({
+        "glottocode": neighbors.index,
+        "name": names.reindex(neighbors.index).values,
+        "wals_neighbors": [" ".join(v) for v in neighbors],
+        "wals_neighbor_names": [" / ".join(names.reindex(v).fillna("?")) for v in neighbors],
+    }).to_csv(PROCESSED / "grammar_imputed.csv", index=False)
     INTERIM.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         INTERIM / "distances.npz",
         codes=langs["glottocode"].to_numpy(),
         lexical=lex.astype(np.float32), grammar=gram.astype(np.float32),
         lexical_shared=lex_shared.astype(np.int16), grammar_shared=gram_shared.astype(np.int16),
+        grammar_source=gram_source,
     )
     print(f"{INTERIM / 'distances.npz'} に保存")
 
