@@ -161,13 +161,20 @@ function figures() {
   document.getElementById("figs").innerHTML = items.map(([r, t]) => `<div class="fig"><b>${r}位 <small style="font-size:15px;font-weight:600;color:var(--ink2)">/ ${n}</small></b><span>日本語の${t}（1位が最も遠い）</span></div>`).join("");
 }
 
-let gBg, gMain, gLab, gAxes, W = 0, H = 0;
+let gBg, gMain, gLab, gAxes, gRings, W = 0, H = 0, ZT = d3.zoomIdentity, lastP = null;
 function init() {
   svg.selectAll("*").remove();
-  gAxes = svg.append("g");
   const zoomG = svg.append("g");
-  gBg = zoomG.append("g"); gMain = zoomG.append("g"); gLab = zoomG.append("g");
-  svg.call(d3.zoom().scaleExtent([0.6, 12]).on("zoom", e => { zoomG.attr("transform", e.transform); gLab.selectAll("text").attr("font-size", 12 / e.transform.k); }));
+  gAxes = svg.append("g");  // 散布図の軸（画面に固定、点の上に重ねる）
+  // 目盛りの輪・語族名・対角線は点と同じ座標系に置き、拡大・移動に追従させる
+  gRings = zoomG.append("g"); gBg = zoomG.append("g"); gMain = zoomG.append("g"); gLab = zoomG.append("g");
+  svg.call(d3.zoom().scaleExtent([0.6, 12]).on("zoom", e => {
+    ZT = e.transform;
+    zoomG.attr("transform", ZT);
+    gLab.selectAll("text").attr("font-size", 12 / ZT.k).attr("stroke-width", 3 / ZT.k);
+    gRings.selectAll("text").attr("font-size", 11 / ZT.k).attr("stroke-width", 3 / ZT.k);
+    if (S.mode === "scatter" && lastP) scatterAxes(lastP);
+  }));
   gMain.selectAll("circle").data(nodes.filter(d => d.main).sort((a, b) => (b.l1 || 0) - (a.l1 || 0)), d => d.id).join("circle")
     .attr("stroke-width", 1.2).style("cursor", "pointer")
     .on("pointerenter", (e, d) => showTip(e, d)).on("pointermove", (e, d) => showTip(e, d)).on("pointerleave", hideTip)
@@ -280,34 +287,62 @@ function draw(animate = true) {
     .attr("paint-order", "stroke").attr("stroke", "var(--panel)").attr("stroke-width", 3).attr("pointer-events", "none")
     .attr("font-weight", d => d.id === S.center ? 800 : 400)
     .text(label).attr("x", d => P.pos.get(d.id)[0] + (d[S.w] ? rs(d[S.w]) : 3) + 3).attr("y", d => P.pos.get(d.id)[1] + 4);
-  axes(P);
+  axes(P, animate);
   info(P);
   legend();
 }
 
-function axes(P) {
-  gAxes.selectAll("*").remove();
+function scatterAxes(P) {
+  // 散布図の軸は画面に固定し、拡大・移動に合わせて目盛りの値を描き直す
   const ink2 = "var(--ink2)", rule = "var(--rule)";
-  if (S.mode === "radial") {
-    gAxes.selectAll("circle").data(P.ticks, t => t.key).join("circle").attr("cx", W / 2).attr("cy", H / 2).attr("r", t => t.r)
-      .attr("fill", "none").attr("stroke", t => t.mark ? "var(--ink2)" : rule).attr("stroke-dasharray", t => t.mark ? "4 4" : null);
-    gAxes.selectAll("text").data(P.ticks, t => t.key).join("text").attr("x", t => W / 2 + t.r * 0.707 + 3).attr("y", t => H / 2 + t.r * 0.707 + 12).attr("font-size", 11).attr("fill", ink2)
-      .attr("paint-order", "stroke").attr("stroke", "var(--panel)").attr("stroke-width", 3)
-      .text(t => t.mark ? `${t.t}（無関係な言語の水準）` : t.t);
-    // 語族名: 言語数の多い語族だけ外周に
-    const big = P.fams.filter(f => f !== "?" && P.famMid.get(f).n >= 40);
-    gAxes.selectAll("text.fam").data(big, f => f).join("text").attr("class", "fam")
-      .attr("x", f => W / 2 + (P.R + 14) * Math.cos(P.famMid.get(f).a)).attr("y", f => H / 2 + (P.R + 14) * Math.sin(P.famMid.get(f).a))
-      .attr("text-anchor", f => Math.cos(P.famMid.get(f).a) > 0.2 ? "start" : Math.cos(P.famMid.get(f).a) < -0.2 ? "end" : "middle")
-      .attr("dominant-baseline", "middle").attr("font-size", 11).attr("fill", ink2).text(f => f);
-  } else if (S.mode === "scatter") {
-    gAxes.append("g").attr("transform", `translate(0,${H - 50})`).call(d3.axisBottom(P.x).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
-    gAxes.append("g").attr("transform", "translate(60,0)").call(d3.axisLeft(P.y).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
-    gAxes.append("text").attr("x", W - 20).attr("y", H - 14).attr("text-anchor", "end").attr("font-size", 12).attr("fill", ink2).text("言語の数で数えた平均距離 →");
-    gAxes.append("text").attr("x", 66).attr("y", 14).attr("font-size", 12).attr("fill", ink2).text(`↑ 人の数で数えた平均距離（${S.w === "l1" ? "母語話者" : "第二言語込み"}）`);
+  const x = ZT.rescaleX(P.x), y = ZT.rescaleY(P.y);
+  gAxes.selectAll("*").remove();
+  gAxes.append("rect").attr("x", 0).attr("y", H - 50).attr("width", W).attr("height", 50).attr("fill", "var(--panel)");
+  gAxes.append("rect").attr("x", 0).attr("y", 0).attr("width", 60).attr("height", H).attr("fill", "var(--panel)");
+  gAxes.append("g").attr("transform", `translate(0,${H - 50})`).call(d3.axisBottom(x).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
+  gAxes.append("g").attr("transform", "translate(60,0)").call(d3.axisLeft(y).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
+  gAxes.append("text").attr("x", W - 20).attr("y", H - 14).attr("text-anchor", "end").attr("font-size", 12).attr("fill", ink2).text("言語の数で数えた平均距離 →");
+  gAxes.append("text").attr("x", 66).attr("y", 14).attr("font-size", 12).attr("fill", ink2).text(`↑ 人の数で数えた平均距離（${S.w === "l1" ? "母語話者" : "第二言語込み"}）`);
+}
+
+function axes(P, animate) {
+  lastP = P;
+  const ink2 = "var(--ink2)", rule = "var(--rule)", k = ZT.k;
+  const tr = sel => animate ? sel.transition().duration(750).ease(d3.easeCubicInOut) : sel;
+  gAxes.selectAll("*").remove();
+  const radial = S.mode === "radial";
+  // 輪（半径の目盛り）: 点と一緒に動く
+  const rings = gRings.selectAll("circle.ring").data(radial ? P.ticks : [], t => t.key);
+  rings.exit().remove();
+  tr(rings.enter().append("circle").attr("class", "ring").attr("cx", W / 2).attr("cy", H / 2).attr("r", 0).attr("fill", "none")
+      .attr("vector-effect", "non-scaling-stroke").merge(rings))
+    .attr("cx", W / 2).attr("cy", H / 2).attr("r", t => t.r)
+    .attr("stroke", t => t.mark ? "var(--ink2)" : rule).attr("stroke-dasharray", t => t.mark ? "4 4" : null);
+  const tl = gRings.selectAll("text.tick").data(radial ? P.ticks : [], t => t.key);
+  tl.exit().remove();
+  tr(tl.enter().append("text").attr("class", "tick").attr("x", W / 2).attr("y", H / 2).merge(tl))
+    .attr("x", t => W / 2 + t.r * 0.707 + 3).attr("y", t => H / 2 + t.r * 0.707 + 12);
+  gRings.selectAll("text.tick").attr("font-size", 11 / k).attr("fill", ink2)
+    .attr("paint-order", "stroke").attr("stroke", "var(--panel)").attr("stroke-width", 3 / k)
+    .text(t => t.mark ? `${t.t}（無関係な言語の水準）` : t.t);
+  // 語族名: 言語数の多い語族だけ外周に
+  const big = radial ? P.fams.filter(f => f !== "?" && P.famMid.get(f).n >= 40) : [];
+  const fl = gRings.selectAll("text.fam").data(big, f => f);
+  fl.exit().remove();
+  const mid = f => P.famMid.get(f).a;
+  tr(fl.enter().append("text").attr("class", "fam").attr("x", W / 2).attr("y", H / 2).merge(fl))
+    .attr("x", f => W / 2 + (P.R + 14) * Math.cos(mid(f))).attr("y", f => H / 2 + (P.R + 14) * Math.sin(mid(f)));
+  gRings.selectAll("text.fam").attr("text-anchor", f => Math.cos(mid(f)) > 0.2 ? "start" : Math.cos(mid(f)) < -0.2 ? "end" : "middle")
+    .attr("dominant-baseline", "middle").attr("font-size", 11 / k).attr("fill", ink2).text(f => f);
+  // 散布図の対角線（点と同じ座標系）
+  const diag = [];
+  if (S.mode === "scatter") {
     const lo = Math.max(P.x.domain()[0], P.y.domain()[0]), hi = Math.min(P.x.domain()[1], P.y.domain()[1]);
-    if (hi > lo) gAxes.append("line").attr("x1", P.x(lo)).attr("y1", P.y(lo)).attr("x2", P.x(hi)).attr("y2", P.y(hi)).attr("stroke", ink2).attr("stroke-dasharray", "4 4");
+    if (hi > lo) diag.push([P.x(lo), P.y(lo), P.x(hi), P.y(hi)]);
   }
+  gRings.selectAll("line.diag").data(diag).join("line").attr("class", "diag").attr("vector-effect", "non-scaling-stroke")
+    .attr("x1", d => d[0]).attr("y1", d => d[1]).attr("x2", d => d[2]).attr("y2", d => d[3]).attr("stroke", ink2).attr("stroke-dasharray", "4 4");
+  if (S.mode === "scatter") scatterAxes(P);
   const cap = {
     map: `全体マップ（${VIEW_JA[S.view]}）。近い言語のまとまりを保つ配置で、離れたまとまりどうしの間隔には意味がない（近傍の保たれ具合 ${meta.trust[S.view]}）。ホイールやピンチで拡大できます。`,
     radial: `${label(byId.get(S.center))}から見た${VIEW_JA[S.view]}距離。` + {
