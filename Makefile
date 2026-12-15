@@ -1,11 +1,11 @@
 # データ取得からJSON生成までを順に実行する
 PY ?= python
 
-.PHONY: all fetch speakers join select distances layout export clean
+.PHONY: all fetch speakers join select distances metrics figures layout export clean
 
-all: fetch speakers join select distances layout export
+all: fetch speakers join select distances metrics figures
 
-fetch:      ## ASJP / Grambank / Glottolog を data/raw に取得
+fetch:      ## ASJP / Grambank / Glottolog / WALS を data/raw に取得
 	$(PY) -m pipeline.fetch
 
 speakers:   ## Wikidataから話者数を取得
@@ -20,10 +20,16 @@ select:     ## メイン表示の対象言語（約150）を選ぶ
 distances:  ## 語彙距離(LDND)と文法距離を計算
 	$(PY) -m pipeline.distances
 
-layout:     ## MDS座標と指標を計算
+metrics:    ## 単純平均・重み付き平均距離と累積曲線のデータ
+	$(PY) -m pipeline.metrics
+
+figures:    ## 静的な図を figures/ に出力
+	$(PY) -m pipeline.figures
+
+layout:     ## MDS座標を計算（未実装）
 	$(PY) -m pipeline.layout
 
-export:     ## web用JSONを data/processed に出力
+export:     ## web用JSONを data/processed に出力（未実装）
 	$(PY) -m pipeline.export
 
 clean:

@@ -20,7 +20,7 @@ import requests
 from .config import PROCESSED, RAW, WIKIDATA_SPARQL
 
 QUERY = """
-SELECT ?item ?itemLabel ?glottocode ?iso ?speakers ?appliesTo ?pointInTime WHERE {
+SELECT ?item ?itemLabel ?jaLabel ?glottocode ?iso ?speakers ?appliesTo ?pointInTime WHERE {
   ?item p:P1098 ?st .
   { ?item wdt:P1394 ?glottocode . } UNION { ?item wdt:P220 ?iso . }
   OPTIONAL { ?item wdt:P1394 ?glottocode . }
@@ -29,6 +29,7 @@ SELECT ?item ?itemLabel ?glottocode ?iso ?speakers ?appliesTo ?pointInTime WHERE
   FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
   OPTIONAL { ?st pq:P518 ?appliesTo . }
   OPTIONAL { ?st pq:P585 ?pointInTime . }
+  OPTIONAL { ?item rdfs:label ?jaLabel . FILTER(LANG(?jaLabel) = "ja") }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
 """
@@ -98,6 +99,7 @@ def summarize(raw: pd.DataFrame) -> pd.DataFrame:
     items = best.drop_duplicates("glottocode").set_index("glottocode")
     out["wikidata"] = items["item"].str.rsplit("/", n=1).str[-1]
     out["wikidata_label"] = items["itemLabel"]
+    out["name_ja"] = items.get("jaLabel")
     return out.reset_index()
 
 
