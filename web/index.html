@@ -1,12 +1,442 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>言語距離と話者数のマップ</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>言語距離と話者数のマップ</title>
+<meta name="claude:search" content="世界の約2,300言語を、語彙と文法の距離で配置し、円の大きさで母語話者数を示すインタラクティブな地図。全体マップ、1言語を中心にした放射図、1言語1票の平均距離と1人1票の平均距離の散布図を切り替えて見られる。言語類型論、言語の系統図、日本語の位置づけの可視化。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121212,#eef0f3);--ink2:light-dark(#5b5f66,#a3a9b2);
+  --rule:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f4f6f8,#151a21);
+  --blue:light-dark(#0a5cff,#4d8dff);--green:light-dark(#00a05a,#1fc07a);--red:light-dark(#e6261f,#ff5a52);--amber:light-dark(#ffb400,#ffc533);
+  --dot:light-dark(#8d939b,#7a818b);--faint:light-dark(#d5d9de,#323944)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;overflow-x:clip}
+header{border-top:8px solid var(--blue)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1{font-weight:800;font-size:clamp(26px,3.9vw,44px);line-height:1.08;margin:28px 0 10px}
+.lede{color:var(--ink2);max-width:68ch;margin:0 0 18px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-bottom:18px}
+.fig{padding:12px 16px 12px 0}
+.fig b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.fig span{color:var(--ink2);font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:6px 0 12px}
+[hidden]{display:none!important}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+label.pick{display:flex;gap:8px;align-items:center;font-size:15px}
+label.pick select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);max-width:16em}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+#chart{width:100%;height:min(72vh,680px);display:block;background:var(--panel);border-radius:14px;touch-action:none}
+.note{font-size:13px;color:var(--ink2);margin:6px 0 0}
+aside{background:var(--panel);border-radius:14px;padding:16px}
+aside h2{font-size:22px;margin:0;line-height:1.2}
+aside .sub{color:var(--ink2);font-size:14px;margin:2px 0 10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:14px}
+dt{color:var(--ink2)}dd{margin:0;font-weight:600}
+.near{list-style:none;margin:0;padding:0;font-size:14px}
+.near li{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;padding:3px 0;cursor:pointer}
+.near li:hover .nm{text-decoration:underline}
+.near .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--blue)}
+.near .v{text-align:end;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink2);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;max-width:260px;opacity:0;transition:opacity .1s;z-index:5}
+section.notes{border-top:1px solid var(--rule);margin-top:28px;padding:8px 0 40px}
+section.notes h2{font-size:22px;margin:16px 0 6px}
+section.notes p,section.notes li{max-width:72ch;color:var(--ink2)}
+.loading{padding:40px;text-align:center;color:var(--ink2)}
+svg text{font-family:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-  <h1>言語距離と話者数のマップ</h1>
-  <p>準備中です。</p>
+<header>
+  <div class="wrap">
+    <h1>世界の言語の近さと、話す人の多さ</h1>
+    <p class="lede">世界の約2,300言語を、基礎語彙の似かたと文法の似かたで並べ、円の面積を話者数にした地図です。ある言語がほかの言語からどれだけ離れているかを、すべての言語を同じ重さで平均した場合（1言語1票）と、話者数で重み付けした場合（1人1票）で比べられます。下の数字と右の欄は、選んだ中心の言語について表示します。</p>
+    <div class="figs" id="figs"></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="controls">
+    <div class="seg" role="group" aria-label="表示">
+      <button id="m-map" aria-pressed="true">全体マップ</button><button id="m-radial" aria-pressed="false">中心言語から見る</button><button id="m-scatter" aria-pressed="false">平均距離を比べる</button>
+    </div>
+    <div class="seg" role="group" aria-label="距離">
+      <button id="v-lexical" aria-pressed="true">語彙</button><button id="v-grammar" aria-pressed="false">文法</button>
+    </div>
+    <div class="seg" role="group" aria-label="話者数">
+      <button id="w-l1" aria-pressed="true">母語話者</button><button id="w-l12" aria-pressed="false">第二言語込み</button>
+    </div>
+    <div class="seg" role="group" aria-label="放射図の半径" id="rseg" hidden>
+      <button id="r-dist" aria-pressed="true">実際の距離</button><button id="r-langs" aria-pressed="false">近い順（1言語1票）</button><button id="r-people" aria-pressed="false">近い順（1人1票）</button>
+    </div>
+    <label class="pick">中心の言語 <select id="pick"></select></label>
+  </div>
+  <div class="stage">
+    <div>
+      <svg id="chart" role="img" aria-label="言語の配置図"><text class="loading" x="50%" y="50%" text-anchor="middle" fill="currentColor">データを読み込んでいます…</text></svg>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="caption"></p>
+    </div>
+    <aside id="info"></aside>
+  </div>
+  <section class="notes">
+    <h2>2つの距離</h2>
+    <ul>
+      <li><b>語彙の距離</b>：「私」「水」「目」など、どの言語にもある基礎的な40語の発音がどれだけ違うか（ASJPのLDND）。0なら同じ、100前後は「偶然以上には似ていない」水準です。系統の違う言語どうしはほぼすべて100前後になるので、これより近いのはほぼ同じ語族の言語だけです。</li>
+      <li><b>文法の距離</b>：語順、格の有無、主語を省けるかなど、約195の文法上の特徴のうち、何%が違うか（Grambank）。系統が違っても、仕組みが似ていれば近くなります。</li>
+    </ul>
+    <h2>2つの平均</h2>
+    <p>ある言語が「ほかの言語からどれだけ離れているか」を、2通りに平均します。</p>
+    <ul>
+      <li><b>全言語の平均距離（1言語1票）</b>：ほかの約2,300言語との距離を、どの言語も同じ重さで平均したもの。話者が数百人の言語も、9億人の北京官話も同じ1票です。世界にある言語の種類の中で、その言語がどれだけ変わっているかを表します。</li>
+      <li><b>話者数で重み付けした平均距離（1人1票）</b>：話者の多い言語ほど重く数えた平均。世界から1人を無作為に選んだとき、その人の言語が平均してどれだけ離れているか、と同じ意味です。話者の多い言語に近いほど小さくなります。</li>
+    </ul>
+    <p>たとえば、ある言語が小さな言語の多くとは遠く、大きな言語とは近ければ、1言語1票では遠く、1人1票では近く出ます。上の順位はどちらも「1位が最も遠い」で、メイン142言語の中での順位です。</p>
+    <h2>3つの表示</h2>
+    <ul>
+      <li><b>全体マップ</b>：似ている言語どうしが集まるように並べた見取り図（t-SNE）。まとまりの中の並びには意味がありますが、離れたまとまりどうしの間隔には意味がありません。</li>
+      <li><b>中心言語から見る</b>：選んだ言語を中心に置き、ほかの言語を距離に応じて外側に並べます。「実際の距離」では中心からの長さが距離そのもの、「近い順（1言語1票）」では近い順の順位、「近い順（1人1票）」ではその言語より近くに人類の何%がいるかを表します。角度は語族をまとめるためだけのもので、中心に近い語族ほど12時の位置から時計回りに並びます。</li>
+      <li><b>平均距離を比べる</b>：横軸が1言語1票の平均、縦軸が1人1票の平均。点線より上の言語は「人数で見ると遠い」、下の言語は「人数で見ると近い」言語です。</li>
+    </ul>
+    <h2>データの限界</h2>
+    <ul>
+      <li>40語の基礎語彙には借用語が入らないため、漢語や英語などからの借用による「実感としての近さ」は反映されません。</li>
+      <li>Grambankにないスペイン語・ドイツ語などは、同じ語族でWALSの特徴が近い言語から文法の特徴を推定しています。WALSにもない中国語・アラビア語などの変種は、語彙が最も近い同語族言語の文法で代用しています。どちらも円の縁を破線で示します。</li>
+      <li>話者数はWikidataの値で、出典によって大きくぶれます（特に第二言語話者）。値がない言語は小さな点で表示し、1人1票の平均には入りません。</li>
+    </ul>
+    <h2>出典</h2>
+    <p id="sources">ASJP v21.1（CC BY 4.0）、Grambank v1.0.3（CC BY 4.0）、WALS（CC BY 4.0）、Glottolog v5.4（CC BY 4.0）、Wikidata（CC0）。コードと再現手順は <a href="https://github.com/KadoTomohiro/language-distance-map">GitHub</a> にあります。</p>
+  </section>
+</main>
+<div id="tip"></div>
+<script src="vendor/d3.min.js"></script>
+<script>
+{
+const S = {mode: "map", view: "lexical", w: "l1", rmode: "dist", center: "nucl1643", hover: null};
+const VIEW_JA = {lexical: "語彙", grammar: "文法"};
+let nodes = [], byId = new Map(), meta, dist = {}, mainIdx = new Map();
+const svg = d3.select("#chart");
+const tip = document.getElementById("tip");
+const fmt = n => n == null ? "不明" : n >= 1e8 ? (n / 1e8).toFixed(1) + "億人" : n >= 1e4 ? Math.round(n / 1e4).toLocaleString() + "万人" : Math.round(n).toLocaleString() + "人";
+const label = d => d.ja || d.name;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+function distRow(code, view) {
+  const r = mainIdx.get(code);
+  if (r == null) return null;
+  const n = nodes.length, bytes = dist[view];
+  const out = new Float32Array(n);
+  for (let j = 0; j < n; j++) { const b = bytes[r * n + j]; out[j] = b === 255 ? NaN : b / 2; }
+  return out;
+}
+
+async function load() {
+  const [L, D] = await Promise.all([fetch("data/languages.json").then(r => r.json()), fetch("data/dist.json").then(r => r.json())]);
+  meta = L.meta; nodes = L.nodes;
+  nodes.forEach((d, i) => { d.i = i; byId.set(d.id, d); });
+  meta.main.forEach((c, i) => mainIdx.set(c, i));
+  for (const v of ["lexical", "grammar"]) dist[v] = Uint8Array.from(atob(D[v]), c => c.charCodeAt(0));
+  // 話者数の多い順。話者数が分からない言語は最後に名前順
+  const opts = meta.main.map(c => byId.get(c)).sort((a, b) => (b.l1 || 0) - (a.l1 || 0) || label(a).localeCompare(label(b), "ja"));
+  const pick = document.getElementById("pick");
+  pick.innerHTML = opts.map(d => `<option value="${esc(d.id)}">${esc(label(d))}${d.l1 ? " · " + fmt(d.l1) : ""}</option>`).join("");
+  pick.value = S.center;
+  figures();
+  init();
+}
+
+function rankOf(code, key) {
+  const vals = meta.main.map(c => key(byId.get(c))).filter(v => v != null).sort((a, b) => b - a);
+  return vals.indexOf(key(byId.get(code))) + 1;
+}
+
+function figures() {
+  const n = meta.main.length, c = S.center, nm = label(byId.get(c));
+  const items = [
+    [rankOf(c, d => d.mean.lexical), "語彙・全言語の平均距離（1言語1票）"],
+    [rankOf(c, d => d.wmean.lexical.l1), "語彙・話者数で重み付けした平均距離（1人1票）"],
+    [rankOf(c, d => d.mean.grammar), "文法・全言語の平均距離（1言語1票）"],
+    [rankOf(c, d => d.wmean.grammar.l1), "文法・話者数で重み付けした平均距離（1人1票）"],
+  ];
+  document.getElementById("figs").innerHTML = items.map(([r, t]) => `<div class="fig"><b>${r}位 <small style="font-size:15px;font-weight:600;color:var(--ink2)">/ ${n}</small></b><span>${esc(nm)}・${t}の順位（1位が最も遠い）</span></div>`).join("");
+}
+
+let gBg, gMain, gLab, gAxes, gRings, W = 0, H = 0, ZT = d3.zoomIdentity, lastP = null;
+function init() {
+  svg.selectAll("*").remove();
+  const zoomG = svg.append("g");
+  gAxes = svg.append("g");  // 散布図の軸（画面に固定、点の上に重ねる）
+  // 目盛りの輪・語族名・対角線は点と同じ座標系に置き、拡大・移動に追従させる
+  gRings = zoomG.append("g"); gBg = zoomG.append("g"); gMain = zoomG.append("g"); gLab = zoomG.append("g");
+  svg.call(d3.zoom().scaleExtent([0.6, 12]).on("zoom", e => {
+    ZT = e.transform;
+    zoomG.attr("transform", ZT);
+    gLab.selectAll("text").attr("font-size", 12 / ZT.k).attr("stroke-width", 3 / ZT.k);
+    gRings.selectAll("text").attr("font-size", 11 / ZT.k).attr("stroke-width", 3 / ZT.k);
+    if (S.mode === "scatter" && lastP) scatterAxes(lastP);
+  }));
+  gMain.selectAll("circle").data(nodes.filter(d => d.main).sort((a, b) => (b.l1 || 0) - (a.l1 || 0)), d => d.id).join("circle")
+    .attr("stroke-width", 1.2).style("cursor", "pointer")
+    .on("pointerenter", (e, d) => showTip(e, d)).on("pointermove", (e, d) => showTip(e, d)).on("pointerleave", hideTip)
+    .on("click", (e, d) => setCenter(d.id));
+  gBg.selectAll("circle").data(nodes.filter(d => !d.main), d => d.id).join("circle").attr("r", 1.6)
+    .on("pointerenter", (e, d) => showTip(e, d)).on("pointerleave", hideTip);
+  const ro = new ResizeObserver(() => draw(false)); ro.observe(document.getElementById("chart"));
+  bind();
+  fromHash();
+  draw(false);
+}
+
+function rScale() {
+  const max = d3.max(nodes, d => d[S.w] || 0);
+  return d3.scaleSqrt().domain([0, max]).range([2.5, Math.max(18, Math.min(W, H) / 14)]);
+}
+
+function positions() {
+  const pad = 30, pos = new Map();
+  if (S.mode === "map") {
+    const xs = nodes.map(d => d.xy[S.view][0]), ys = nodes.map(d => d.xy[S.view][1]);
+    const ext = Math.max(d3.max(xs) - d3.min(xs), d3.max(ys) - d3.min(ys));
+    const cx = (d3.max(xs) + d3.min(xs)) / 2, cy = (d3.max(ys) + d3.min(ys)) / 2;
+    const k = (Math.min(W, H) - 2 * pad) / ext;
+    nodes.forEach(d => pos.set(d.id, [W / 2 + (d.xy[S.view][0] - cx) * k, H / 2 + (d.xy[S.view][1] - cy) * k]));
+    return {pos};
+  }
+  if (S.mode === "radial") {
+    const row = distRow(S.center, S.view);
+    const ok = nodes.filter(d => !isNaN(row[d.i]));
+    // 語族の並び: 中心から近い語族ほど上（12時）から時計回りに。語族の中も近い順
+    const famDist = d3.rollup(ok, v => d3.median(v, d => row[d.i]), d => d.family || "?");
+    const fams = [...famDist.keys()].sort((a, b) => famDist.get(a) - famDist.get(b));
+    const members = d3.group(ok, d => d.family || "?");
+    const angle = new Map();
+    let acc = 0;
+    const famMid = new Map();
+    fams.forEach(f => {
+      const n0 = acc;
+      members.get(f).sort((a, b) => row[a.i] - row[b.i]).forEach(d => angle.set(d.id, 2 * Math.PI * (acc++ + 0.5) / ok.length - Math.PI / 2));
+      famMid.set(f, {a: 2 * Math.PI * (n0 + acc) / 2 / ok.length - Math.PI / 2, n: acc - n0});
+    });
+    const R = Math.min(W, H) / 2 - 56;
+    // 半径: 実際の距離 / 言語の数で数えた順位 / 人の数で数えた順位（その言語より近くにいる人の割合）
+    const sorted = ok.slice().sort((a, b) => row[a.i] - row[b.i]);
+    const radius = new Map();
+    let rs, ticks;
+    if (S.rmode === "dist") {
+      rs = d3.scaleLinear().domain([0, d3.max(ok, d => row[d.i])]).range([0, R]);
+      sorted.forEach(d => radius.set(d.id, rs(row[d.i])));
+      ticks = rs.ticks(5).filter(v => v > 0).map(v => ({r: rs(v), t: String(v), key: "d" + v, mark: S.view === "lexical" && v === 100}));
+    } else {
+      const wOf = d => S.rmode === "people" ? (d[S.w] || 0) : 1;
+      const total = d3.sum(sorted, wOf);
+      let cum = 0, i = 0;
+      while (i < sorted.length) {   // 同じ距離の言語は同じ半径にする
+        let j = i, add = 0;
+        while (j < sorted.length && row[sorted[j].i] === row[sorted[i].i]) add += wOf(sorted[j++]);
+        for (let k = i; k < j; k++) radius.set(sorted[k].id, R * cum / total);
+        cum += add; i = j;
+      }
+      rs = null;
+      ticks = [0.1, 0.25, 0.5, 0.75].map(q => ({r: R * q, t: `${S.rmode === "people" ? "人類" : "言語"}の${q * 100}%`, key: "q" + q}));
+    }
+    nodes.forEach(d => {
+      const r = radius.get(d.id), a = angle.get(d.id);
+      pos.set(d.id, r == null ? null : d.id === S.center ? [W / 2, H / 2] : [W / 2 + r * Math.cos(a), H / 2 + r * Math.sin(a)]);
+    });
+    return {pos, rs, R, row, ticks, fams, famMid};
+  }
+  const x = d3.scaleLinear().domain(d3.extent(nodes.filter(d => d.main), d => d.mean[S.view])).nice().range([60, W - 20]);
+  const y = d3.scaleLinear().domain(d3.extent(nodes.filter(d => d.main), d => d.wmean[S.view][S.w])).nice().range([H - 50, 20]);
+  nodes.forEach(d => {
+    const a = d.mean[S.view], b = d.wmean[S.view][S.w];
+    const inside = a != null && b != null && a >= x.domain()[0] && a <= x.domain()[1] && b >= y.domain()[0] && b <= y.domain()[1];
+    pos.set(d.id, inside ? [x(a), y(b)] : null);
+  });
+  return {pos, x, y};
+}
+
+function colorOf(d) {
+  const c = byId.get(S.center);
+  if (d.id === S.center) return "var(--blue)";
+  // 日本語と英語は中心でなくても常に色を付ける（同じ語族の色より優先）
+  if (d.id === "nucl1643") return "var(--amber)";
+  if (d.id === "stan1293") return "var(--red)";
+  if (c && d.family === c.family && d.family) return "var(--green)";
+  return "var(--dot)";
+}
+
+function draw(animate = true) {
+  const el = document.getElementById("chart");
+  W = el.clientWidth; H = el.clientHeight;
+  if (!W || !nodes.length) return;
+  document.getElementById("rseg").hidden = S.mode !== "radial";
+  const P = positions(), rs = rScale();
+  const t = animate ? d3.transition().duration(750).ease(d3.easeCubicInOut) : null;
+  const apply = sel => animate ? sel.transition(t) : sel;
+  const hide = d => P.pos.get(d.id) == null;
+  apply(gMain.selectAll("circle"))
+    .attr("cx", d => (P.pos.get(d.id) || [W / 2, H / 2])[0]).attr("cy", d => (P.pos.get(d.id) || [W / 2, H / 2])[1])
+    .attr("r", d => d[S.w] ? rs(d[S.w]) : 3).attr("opacity", d => hide(d) ? 0 : 0.85)
+    .attr("fill", colorOf).attr("stroke", "var(--panel)")
+    .attr("stroke-dasharray", d => S.view === "grammar" && (d.gsrc === "wals" || d.gsrc === "proxy") ? "3 2" : null)
+    .attr("stroke", d => S.view === "grammar" && (d.gsrc === "wals" || d.gsrc === "proxy") ? "var(--ink)" : "var(--panel)");
+  apply(gBg.selectAll("circle"))
+    .attr("cx", d => (P.pos.get(d.id) || [W / 2, H / 2])[0]).attr("cy", d => (P.pos.get(d.id) || [W / 2, H / 2])[1])
+    .attr("opacity", d => hide(d) ? 0 : 0.7).attr("fill", d => colorOf(d) === "var(--dot)" ? "var(--faint)" : colorOf(d));
+  // ラベル: 話者数上位と中心
+  const lab = nodes.filter(d => d.main && P.pos.get(d.id) && ((d.l1 || 0) > 6e7 || d.id === S.center || ["kore1280", "basq1248", "ainu1240", "cent2126"].includes(d.id)));
+  gLab.selectAll("text").data(lab, d => d.id).join("text").attr("font-size", 12).attr("fill", "var(--ink)")
+    .attr("paint-order", "stroke").attr("stroke", "var(--panel)").attr("stroke-width", 3).attr("pointer-events", "none")
+    .attr("font-weight", d => d.id === S.center ? 800 : 400)
+    .text(label).attr("x", d => P.pos.get(d.id)[0] + (d[S.w] ? rs(d[S.w]) : 3) + 3).attr("y", d => P.pos.get(d.id)[1] + 4);
+  axes(P, animate);
+  figures();
+  info(P);
+  legend();
+}
+
+function scatterAxes(P) {
+  // 散布図の軸は画面に固定し、拡大・移動に合わせて目盛りの値を描き直す
+  const ink2 = "var(--ink2)", rule = "var(--rule)";
+  const x = ZT.rescaleX(P.x), y = ZT.rescaleY(P.y);
+  gAxes.selectAll("*").remove();
+  gAxes.append("rect").attr("x", 0).attr("y", H - 50).attr("width", W).attr("height", 50).attr("fill", "var(--panel)");
+  gAxes.append("rect").attr("x", 0).attr("y", 0).attr("width", 60).attr("height", H).attr("fill", "var(--panel)");
+  gAxes.append("g").attr("transform", `translate(0,${H - 50})`).call(d3.axisBottom(x).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
+  gAxes.append("g").attr("transform", "translate(60,0)").call(d3.axisLeft(y).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
+  gAxes.append("text").attr("x", W - 20).attr("y", H - 14).attr("text-anchor", "end").attr("font-size", 12).attr("fill", ink2).text("全言語の平均距離（1言語1票） →");
+  gAxes.append("text").attr("x", 66).attr("y", 14).attr("font-size", 12).attr("fill", ink2).text(`↑ 話者数で重み付けした平均距離（1人1票、${S.w === "l1" ? "母語話者" : "第二言語込み"}）`);
+}
+
+function axes(P, animate) {
+  lastP = P;
+  const ink2 = "var(--ink2)", rule = "var(--rule)", k = ZT.k;
+  const tr = sel => animate ? sel.transition().duration(750).ease(d3.easeCubicInOut) : sel;
+  gAxes.selectAll("*").remove();
+  const radial = S.mode === "radial";
+  // 輪（半径の目盛り）: 点と一緒に動く
+  const rings = gRings.selectAll("circle.ring").data(radial ? P.ticks : [], t => t.key);
+  rings.exit().remove();
+  tr(rings.enter().append("circle").attr("class", "ring").attr("cx", W / 2).attr("cy", H / 2).attr("r", 0).attr("fill", "none")
+      .attr("vector-effect", "non-scaling-stroke").merge(rings))
+    .attr("cx", W / 2).attr("cy", H / 2).attr("r", t => t.r)
+    .attr("stroke", t => t.mark ? "var(--ink2)" : rule).attr("stroke-dasharray", t => t.mark ? "4 4" : null);
+  const tl = gRings.selectAll("text.tick").data(radial ? P.ticks : [], t => t.key);
+  tl.exit().remove();
+  tr(tl.enter().append("text").attr("class", "tick").attr("x", W / 2).attr("y", H / 2).merge(tl))
+    .attr("x", t => W / 2 + t.r * 0.707 + 3).attr("y", t => H / 2 + t.r * 0.707 + 12);
+  gRings.selectAll("text.tick").attr("font-size", 11 / k).attr("fill", ink2)
+    .attr("paint-order", "stroke").attr("stroke", "var(--panel)").attr("stroke-width", 3 / k)
+    .text(t => t.mark ? `${t.t}（無関係な言語の水準）` : t.t);
+  // 語族名: 言語数の多い語族だけ外周に
+  const big = radial ? P.fams.filter(f => f !== "?" && P.famMid.get(f).n >= 40) : [];
+  const fl = gRings.selectAll("text.fam").data(big, f => f);
+  fl.exit().remove();
+  const mid = f => P.famMid.get(f).a;
+  tr(fl.enter().append("text").attr("class", "fam").attr("x", W / 2).attr("y", H / 2).merge(fl))
+    .attr("x", f => W / 2 + (P.R + 14) * Math.cos(mid(f))).attr("y", f => H / 2 + (P.R + 14) * Math.sin(mid(f)));
+  gRings.selectAll("text.fam").attr("text-anchor", f => Math.cos(mid(f)) > 0.2 ? "start" : Math.cos(mid(f)) < -0.2 ? "end" : "middle")
+    .attr("dominant-baseline", "middle").attr("font-size", 11 / k).attr("fill", ink2).text(f => f);
+  // 散布図の対角線（点と同じ座標系）
+  const diag = [];
+  if (S.mode === "scatter") {
+    const lo = Math.max(P.x.domain()[0], P.y.domain()[0]), hi = Math.min(P.x.domain()[1], P.y.domain()[1]);
+    if (hi > lo) diag.push([P.x(lo), P.y(lo), P.x(hi), P.y(hi)]);
+  }
+  gRings.selectAll("line.diag").data(diag).join("line").attr("class", "diag").attr("vector-effect", "non-scaling-stroke")
+    .attr("x1", d => d[0]).attr("y1", d => d[1]).attr("x2", d => d[2]).attr("y2", d => d[3]).attr("stroke", ink2).attr("stroke-dasharray", "4 4");
+  if (S.mode === "scatter") scatterAxes(P);
+  const cap = {
+    map: `全体マップ（${VIEW_JA[S.view]}）。近い言語のまとまりを保つ配置で、離れたまとまりどうしの間隔には意味がない（近傍の保たれ具合 ${meta.trust[S.view]}）。ホイールやピンチで拡大できます。`,
+    radial: `${label(byId.get(S.center))}から見た${VIEW_JA[S.view]}距離。` + {
+      dist: "中心からの長さは実際の距離そのもの。",
+      langs: "中心からの長さは近い順の順位（1言語1票）。50%の輪の内側に、近い方から半分の言語が入る。",
+      people: `中心からの長さは、その言語より近くに人類の何%がいるか（1人1票、${S.w === "l1" ? "母語話者" : "第二言語込み"}）。`,
+    }[S.rmode] + "角度は語族ごとのまとまりで、中心に近い語族ほど12時の位置から時計回りに並ぶ。",
+    scatter: `点線より上は人数で見ると遠く（1人1票の平均が1言語1票より大きい）、下は人数で見ると近い言語。${VIEW_JA[S.view]}距離、メイン${meta.main.length}言語。`,
+  }[S.mode];
+  document.getElementById("caption").textContent = cap;
+}
+
+function legend() {
+  const c = byId.get(S.center);
+  const items = [["var(--blue)", label(c)], ["var(--green)", `同じ語族（${c.family || "なし"}）`]];
+  if (S.center !== "nucl1643") items.push(["var(--amber)", "日本語"]);
+  if (S.center !== "stan1293") items.push(["var(--red)", "英語"]);
+  items.push(["var(--dot)", "その他のメイン言語"], ["var(--faint)", "背景の言語（約2,200。散布図では範囲内のみ）"]);
+  let html = items.map(([col, t]) => `<span><i style="background:${col}"></i>${esc(t)}</span>`).join("");
+  html += `<span>円の面積 ＝ ${S.w === "l1" ? "母語話者数" : "母語＋第二言語話者数"}</span>`;
+  if (S.view === "grammar") html += `<span><i style="border:1.5px dashed var(--ink);background:none"></i>文法を推定・代用した言語</span>`;
+  document.getElementById("legend").innerHTML = html;
+}
+
+function info(P) {
+  const d = byId.get(S.center);
+  const row = distRow(S.center, S.view);
+  const near = row ? nodes.filter(o => o.id !== d.id && !isNaN(row[o.i]) && o.main).sort((a, b) => row[a.i] - row[b.i]).slice(0, 10) : [];
+  const max = near.length ? d3.max(near, o => row[o.i]) : 1;
+  const g = d.gsrc === "wals" ? `WALSから推定（根拠: ${d.gbasis}）` : d.gsrc === "proxy" ? `${d.gbasis}で代用` : d.gsrc === "none" ? "データなし" : "Grambank";
+  document.getElementById("info").innerHTML = `
+    <h2>${esc(label(d))}</h2>
+    <p class="sub">${esc(d.name)} · ${esc(d.family || "孤立言語")}</p>
+    <dl>
+      <dt>母語話者</dt><dd>${fmt(d.l1)}</dd>
+      <dt>第二言語込み</dt><dd>${fmt(d.l12)}</dd>
+      <dt>${VIEW_JA[S.view]}・1言語1票の平均</dt><dd>${d.mean[S.view] ?? "—"}（${rankOf(d.id, o => o.mean[S.view])}位）</dd>
+      <dt>${VIEW_JA[S.view]}・1人1票の平均</dt><dd>${d.wmean[S.view][S.w] ?? "—"}（${rankOf(d.id, o => o.wmean[S.view][S.w])}位）</dd>
+      ${S.view === "grammar" ? `<dt>文法データ</dt><dd style="font-weight:400">${esc(g)}</dd>` : ""}
+    </dl>
+    <p class="sub" style="margin-top:4px">${VIEW_JA[S.view]}が近いメイン言語</p>
+    <ul class="near">${near.map(o => `<li data-id="${esc(o.id)}"><span class="nm">${esc(label(o))}</span><span class="bar" style="width:${Math.max(4, 100 * row[o.i] / max)}%"></span><span class="v">${row[o.i].toFixed(0)}</span></li>`).join("")}</ul>`;
+  document.querySelectorAll(".near li").forEach(li => li.addEventListener("click", () => setCenter(li.dataset.id)));
+}
+
+function showTip(e, d) {
+  const row = distRow(S.center, S.view);
+  const dd = row && !isNaN(row[d.i]) ? `<br>${esc(label(byId.get(S.center)))}からの${VIEW_JA[S.view]}距離: ${row[d.i].toFixed(1)}` : "";
+  tip.innerHTML = `<b>${esc(label(d))}</b> · ${esc(d.family || "孤立言語")}<br>母語話者 ${fmt(d.l1)}${dd}`;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; tip.style.top = (e.clientY + 14) + "px"; tip.style.opacity = 1;
+}
+function hideTip() { tip.style.opacity = 0; }
+
+function setCenter(id) {
+  if (!mainIdx.has(id)) return;
+  S.center = id; document.getElementById("pick").value = id; draw(true);
+}
+
+const GROUPS = {mode: [["m-map", "map"], ["m-radial", "radial"], ["m-scatter", "scatter"]], view: [["v-lexical", "lexical"], ["v-grammar", "grammar"]], w: [["w-l1", "l1"], ["w-l12", "l12"]], rmode: [["r-dist", "dist"], ["r-langs", "langs"], ["r-people", "people"]]};
+function press(key) { GROUPS[key].forEach(([i, v]) => document.getElementById(i).setAttribute("aria-pressed", v === S[key])); }
+// URLの #map-lexical のような指定で表示を開く
+function fromHash() {
+  const [mode, view] = location.hash.slice(1).split("-");
+  if (GROUPS.mode.some(([, v]) => v === mode)) S.mode = mode;
+  if (GROUPS.view.some(([, v]) => v === view)) S.view = view;
+  press("mode"); press("view");
+}
+function toHash() { try { history.replaceState(null, "", "#" + S.mode + "-" + S.view); } catch (e) {} }
+function bind() {
+  const group = (ids, key) => ids.forEach(([id, val]) => document.getElementById(id).addEventListener("click", () => {
+    S[key] = val; press(key); if (key === "mode" || key === "view") toHash(); draw(true);
+  }));
+  group(GROUPS.mode, "mode"); group(GROUPS.view, "view"); group(GROUPS.w, "w"); group(GROUPS.rmode, "rmode");
+  addEventListener("hashchange", () => { fromHash(); draw(true); });
+  document.getElementById("pick").addEventListener("change", e => setCenter(e.target.value));
+  addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
+}
+
+load().catch(err => { svg.select("text").text("データを読み込めませんでした: " + err.message); });
+}
+</script>
 </body>
 </html>

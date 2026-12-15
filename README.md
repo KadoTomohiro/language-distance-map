@@ -9,7 +9,7 @@
 
 ## 表示するもの
 
-- **全体マップ**: 距離行列をMDSで2次元に配置。ノードの面積は話者数に比例
+- **全体マップ**: 近い言語のまとまりを保つ配置（t-SNE）。ノードの面積は話者数に比例
 - **中心言語ビュー**: 日本語・英語などを中心に、他の言語を実際の距離で放射状に配置
 - **散布図**: 単純平均距離（言語の数で数える）と話者数重み付き平均距離（人の数で数える）の比較
 - 語彙距離と文法距離、母語話者のみと第二言語話者込みを切り替え可能
@@ -33,7 +33,8 @@
 pipeline/        前処理（Python）: データ取得、突合、距離計算、MDS、JSON出力
 data/raw/        取得した元データ（git管理外）
 data/processed/  可視化用に生成したJSON
-web/             可視化（D3.js）。GitHub Pagesで公開
+figures/        静的な図（散布図、累積曲線、放射図）
+web/             インタラクティブ版（D3.js）。web/data はパイプラインが出力する
 ```
 
 ## 前処理の実行
@@ -43,6 +44,8 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 make all
 ```
+
+ローカルで見るには `cd web && python -m http.server` を実行し、http://localhost:8000 を開きます。
 
 ## 限界
 

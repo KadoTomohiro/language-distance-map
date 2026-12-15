@@ -3,7 +3,7 @@ PY ?= python
 
 .PHONY: all fetch speakers join select distances metrics figures layout export clean
 
-all: fetch speakers join select distances metrics figures
+all: fetch speakers join select distances metrics figures layout export
 
 fetch:      ## ASJP / Grambank / Glottolog / WALS を data/raw に取得
 	$(PY) -m pipeline.fetch
@@ -26,10 +26,10 @@ metrics:    ## 単純平均・重み付き平均距離と累積曲線のデー�
 figures:    ## 静的な図を figures/ に出力
 	$(PY) -m pipeline.figures
 
-layout:     ## MDS座標を計算（未実装）
+layout:     ## 全体マップの2次元配置（t-SNE）
 	$(PY) -m pipeline.layout
 
-export:     ## web用JSONを data/processed に出力（未実装）
+export:     ## Web用データを web/data に出力
 	$(PY) -m pipeline.export
 
 clean:
