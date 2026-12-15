@@ -1,21 +1,51 @@
-glottocode,name,wals_neighbors,wals_neighbor_names
-assa1263,Assamese,nepa1254 cent1972 bhoj1244 mait1250 hind1269,Nepali / Central Kurdish / Bhojpuri / Maithili / Hindi
-beng1280,Bengali,lamb1269 mara1378 konk1267 dara1250 kash1277,Lambadi / Marathi / Konkan Marathi / Darai / Kashmiri
-cent2194,Central Moroccan Berber,rend1243 tama1365 stan1318 gaan1243 tari1263,Rendille / Tamasheq / Standard Arabic / Ga'anda / Tarifiyt-Beni-Iznasen-Eastern Middle Atlas Berber
-guja1252,Gujarati,panj1256 hind1269 bhoj1244 mait1250 doma1260,Eastern Panjabi / Hindi / Bhojpuri / Maithili / Domaaki
-kiny1244,Kinyarwanda,asut1235 bank1256 hehe1240 mako1251 mamb1296,Asu (Tanzania) / Bankon / Hehe / Makonde / Mambwe-Lungu
-meso1252,Gilit Mesopotamian Arabic,taya1257 gaan1243 gulf1241 hebr1245 chal1275,Tayart Tamajeq / Ga'anda / Gulf Arabic / Modern Hebrew / Chaldean Neo-Aramaic
-mind1253,Min Dong Chinese,yuec1235 aona1235 cent2004 hakk1236 wuch1236,Yue Chinese / Ao Naga / Central Bai / Hakka Chinese / Wu Chinese
-moro1292,Moroccan Arabic,gaan1243 malt1254 chal1275 egyp1253 taya1257,Ga'anda / Maltese / Chaldean Neo-Aramaic / Egyptian Arabic / Tayart Tamajeq
-nort2641,Northern Kurdish,west2369 panj1256 port1283 russ1263 stan1290,Iranian Persian / Eastern Panjabi / Portuguese / Russian / French
-nyan1308,Nyanja,bank1256 hehe1240 ilaa1246 lang1320 luch1239,Bankon / Hehe / Ila / Langi / Luchazi
-roma1327,Romanian,camp1261 ital1282 port1283 stan1289 mode1248,Campidanese Sardinian / Italian / Portuguese / Catalan / Modern Greek
-sind1272,Sindhi,hind1269 kash1277 konk1267 dara1250 poli1260,Hindi / Kashmiri / Konkan Marathi / Darai / Polish
-sinh1246,Sinhala,doma1260 konk1267 bhoj1244 pras1239 mara1378,Domaaki / Konkan Marathi / Bhojpuri / Prasun / Marathi
-sout2697,South Azerbaijani,turk1303 yaku1245 nucl1301 tuvi1240 chuv1255,Khalaj Turkic / Sakha / Turkish / Tuvinian / Chuvash
-stan1288,Spanish,ital1282 camp1261 port1283 stan1289 mode1248,Italian / Campidanese Sardinian / Portuguese / Catalan / Modern Greek
-stan1295,German,dutc1256 west2354 icel1247 stan1290 stan1293,Dutch / Western Frisian / Icelandic / French / English
-taji1245,Tajik,west2369 cent1972 czec1258 latv1249 lith1251,Iranian Persian / Central Kurdish / Czech / Latvian / Lithuanian
-uigh1240,Uighur,chuv1255 yaku1245 tuvi1240 turk1304 bash1264,Chuvash / Sakha / Tuvinian / Turkmen / Bashkir
-urdu1245,Urdu,hind1269 bhoj1244 panj1256 doma1260 mait1250,Hindi / Bhojpuri / Eastern Panjabi / Domaaki / Maithili
-yoru1245,Yoruba,emai1241 bini1246 mong1338 tumu1242 bafu1246,Emai-Iuleha-Ora / Bini / Mongo / Tumulung Sisaala / Bafut
+glottocode,name,method,basis,basis_names
+abau1245,Abau,wals,iwam1256 nami1256 awtu1239 alam1246 kwom1262,Iwam / Namia / Awtuw / Alamblak / Kwoma
+akan1250,Akan,wals,mako1251 nyat1246 nyor1246 tuki1240 holo1240,Makonde / Nyaturu / Nyoro / Tuki / Holoholo
+assa1263,Assamese,wals,nepa1254 cent1972 bhoj1244 mait1250 hind1269,Nepali / Central Kurdish / Bhojpuri / Maithili / Hindi
+beng1280,Bengali,wals,lamb1269 mara1378 konk1267 dara1250 kash1277,Lambadi / Marathi / Konkan Marathi / Darai / Kashmiri
+cebu1242,Cebuano,wals,hili1240 koko1269 tbol1240 pamp1243 hoav1238,Hiligaynon / Kokota / Tboli / Pampanga / Hoava
+cent2194,Central Moroccan Berber,wals,rend1243 tama1365 stan1318 gaan1243 tari1263,Rendille / Tamasheq / Standard Arabic / Ga'anda / Tarifiyt-Beni-Iznasen-Eastern Middle Atlas Berber
+djam1256,Djambarrpuyngu,wals,kumb1268 nhan1238 nyan1301 pany1241 dhar1247,Kumbainggar / Nhanda / Nyangumarta / Panytyima / Dhargari
+guja1252,Gujarati,wals,panj1256 hind1269 bhoj1244 mait1250 doma1260,Eastern Panjabi / Hindi / Bhojpuri / Maithili / Domaaki
+haus1257,Hausa,wals,rend1243 lama1288 paaa1242 miya1266 tera1251,Rendille / Lamang / Pa'a / Miya / Tera
+kiny1244,Kinyarwanda,wals,asut1235 bank1256 hehe1240 mako1251 mamb1296,Asu (Tanzania) / Bankon / Hehe / Makonde / Mambwe-Lungu
+ling1263,Kinshasa Lingala,wals,nzak1247 mayo1261 egaa1242 nupe1254 matu1259,Nzakara / Mayogo / Ega / Nupe-Nupe-Tako / Matumbi
+meso1252,Gilit Mesopotamian Arabic,wals,taya1257 gaan1243 gulf1241 hebr1245 chal1275,Tayart Tamajeq / Ga'anda / Gulf Arabic / Modern Hebrew / Chaldean Neo-Aramaic
+mind1253,Min Dong Chinese,wals,yuec1235 aona1235 cent2004 hakk1236 wuch1236,Yue Chinese / Ao Naga / Central Bai / Hakka Chinese / Wu Chinese
+moro1292,Moroccan Arabic,wals,gaan1243 malt1254 chal1275 egyp1253 taya1257,Ga'anda / Maltese / Chaldean Neo-Aramaic / Egyptian Arabic / Tayart Tamajeq
+nort2641,Northern Kurdish,wals,west2369 panj1256 port1283 russ1263 stan1290,Iranian Persian / Eastern Panjabi / Portuguese / Russian / French
+nyan1308,Nyanja,wals,bank1256 hehe1240 ilaa1246 lang1320 luch1239,Bankon / Hehe / Ila / Langi / Luchazi
+para1311,Paraguayan Guaraní,wals,ache1246 tupi1273 siri1273 coca1259 saki1248,Aché / Tupinambá / Sirionó / Cocama-Cocamilla / Sakirabiá
+roma1327,Romanian,wals,camp1261 ital1282 port1283 stan1289 mode1248,Campidanese Sardinian / Italian / Portuguese / Catalan / Modern Greek
+sind1272,Sindhi,wals,hind1269 kash1277 konk1267 dara1250 poli1260,Hindi / Kashmiri / Konkan Marathi / Darai / Polish
+sinh1246,Sinhala,wals,doma1260 konk1267 bhoj1244 pras1239 mara1378,Domaaki / Konkan Marathi / Bhojpuri / Prasun / Marathi
+soma1255,Somali,wals,arbo1245 lish1245 sida1246 gude1246 taha1241,Arbore / Lishanid Noshan / Sidamo / Gude / Tahaggart Tamahaq
+sout2697,South Azerbaijani,wals,turk1303 yaku1245 nucl1301 tuvi1240 chuv1255,Khalaj Turkic / Sakha / Turkish / Tuvinian / Chuvash
+stan1288,Spanish,wals,ital1282 camp1261 port1283 stan1289 mode1248,Italian / Campidanese Sardinian / Portuguese / Catalan / Modern Greek
+stan1295,German,wals,dutc1256 west2354 icel1247 stan1290 stan1293,Dutch / Western Frisian / Icelandic / French / English
+taji1245,Tajik,wals,west2369 cent1972 czec1258 latv1249 lith1251,Iranian Persian / Central Kurdish / Czech / Latvian / Lithuanian
+uigh1240,Uighur,wals,chuv1255 yaku1245 tuvi1240 turk1304 bash1264,Chuvash / Sakha / Tuvinian / Turkmen / Bashkir
+urdu1245,Urdu,wals,hind1269 bhoj1244 panj1256 doma1260 mait1250,Hindi / Bhojpuri / Eastern Panjabi / Domaaki / Maithili
+yoru1245,Yoruba,wals,emai1241 bini1246 mong1338 tumu1242 bafu1246,Emai-Iuleha-Ora / Bini / Mongo / Tumulung Sisaala / Bafut
+zulu1248,Zulu,wals,bank1256 mong1338 shon1251 bemb1257 ilaa1246,Bankon / Mongo / Shona / Bemba (Zambia) / Ila
+alge1239,Algerian Arabic,lexical_proxy,egyp1253,Egyptian Arabic
+bava1246,Bavarian,lexical_proxy,plau1238,Plautdietsch
+dari1249,Dari,lexical_proxy,west2369,Iranian Persian
+dhun1238,Dhundari,lexical_proxy,bund1253,Bundeli
+ganc1239,Gan Chinese,lexical_proxy,hakk1236,Hakka Chinese
+hary1238,Haryanvi,lexical_proxy,maga1260,Magahi
+hija1235,Hijazi Arabic,lexical_proxy,liby1240,Libyan Arabic
+jiny1235,Jinyu Chinese,lexical_proxy,mand1415,Mandarin Chinese
+kaza1248,Kazakh,lexical_proxy,crim1257,Crimean Tatar
+malv1243,Malvi,lexical_proxy,maga1260,Magahi
+minb1236,Min Bei Chinese,lexical_proxy,minn1241,Min Nan Chinese
+nort2646,Northern Pashto,lexical_proxy,sout2649,Southern Pashto
+nucl1460,Madurese,lexical_proxy,mala1481,Manado Malay
+rund1242,Rundi,lexical_proxy,haaa1252,Ha
+said1239,Saidi Arabic,lexical_proxy,egyp1253,Egyptian Arabic
+sera1259,Saraiki,lexical_proxy,maga1260,Magahi
+suda1236,Sudanese Arabic,lexical_proxy,egyp1253,Egyptian Arabic
+swis1247,Central Alemannic,lexical_proxy,plau1238,Plautdietsch
+taiz1242,Ta'izzi-Adeni Arabic,lexical_proxy,egyp1253,Egyptian Arabic
+tuni1259,Tunisian Arabic,lexical_proxy,liby1240,Libyan Arabic
+xian1251,Xiang Chinese,lexical_proxy,hakk1236,Hakka Chinese

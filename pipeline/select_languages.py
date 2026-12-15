@@ -14,6 +14,7 @@ from .config import PROCESSED
 
 TOP_N = 100
 FAMILY_MIN_SIZE = 15
+MIN_CONCEPTS = 20  # distances.MIN_SHARED_CONCEPTS と合わせる
 
 MUST_INCLUDE = {
     "nucl1643": "日本語",
@@ -49,7 +50,8 @@ def main() -> None:
     langs = pd.read_csv(PROCESSED / "languages.csv")
     speakers = pd.read_csv(PROCESSED / "speakers.csv")
     t = langs.merge(speakers, on="glottocode", how="left")
-    t = t[t["in_asjp"] & ~t["asjp_extinct"].fillna(False).astype(bool)]
+    # 40語のうち語形がそろっている数が少ない言語は語彙距離が出せないので除く
+    t = t[t["in_asjp"] & ~t["asjp_extinct"].fillna(False).astype(bool) & (t["asjp_n_concepts"] >= MIN_CONCEPTS)]
 
     reasons: dict[str, list[str]] = {}
 

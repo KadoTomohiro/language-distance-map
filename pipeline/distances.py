@@ -20,8 +20,14 @@
   Grambankの特徴を推定する。推定した特徴で、他の言語と同じ方法で距離を計算する。
   語族で候補を絞るのは、WALSの特徴数が少ない言語では語族の違う言語が偶然似て見えるため。
   WALSの特徴が MIN_WALS_FEATURES 未満の言語、WALSにない言語は欠損のままにする。
+  メイン表示の言語でGrambankの記録が LOW_COVERAGE 特徴未満のもの（ズールー語など）も、
+  欠けている特徴だけを同じ方法で埋める。
   （WALS距離をそのまま一次式でGrambankに換算する方法は相関が r≈0.2 と弱く採らなかった）
-  grammar_source: 0=Grambank, 1=WALSで推定した言語を含む, -1=欠損
+
+文法距離の代用（WALSにもない言語）
+  中国語やアラビア語の変種など、WALSにもない言語は、同じ語族のGrambankの言語のうち
+  語彙距離（LDND）が最も近い言語のGrambankの値をそのまま使う（記録が少ない言語は欠けた特徴だけ）。
+  grammar_source: 0=Grambank, 1=WALSで推定した言語を含む, 2=代用した言語を含む, -1=欠損
 
 出力（data/interim/、git管理外）:
   distances.npz  codes, lexical, grammar, lexical_shared, grammar_shared
@@ -37,6 +43,7 @@ INTERIM = ROOT / "data" / "interim"
 MIN_SHARED_CONCEPTS = 20
 MIN_SHARED_FEATURES = 50
 WALS_K = 5
+LOW_COVERAGE = 100
 MIN_WALS_FEATURES = 10
 MIN_SHARED_WALS = 8  # 近傍探しで比べるのに必要な共通WALS特徴数
 
@@ -145,6 +152,13 @@ def wals_table() -> pd.DataFrame:
     return wide
 
 
+def needs_fill(langs: pd.DataFrame) -> pd.Series:
+    """文法の特徴を補う対象: Grambankにない言語、またはメイン言語で記録が少ない言語。"""
+    main = set(pd.read_csv(PROCESSED / "main_languages.csv")["glottocode"])
+    low = langs["glottocode"].isin(main) & (langs["grambank_n_coded"].fillna(0) < LOW_COVERAGE)
+    return ~langs["in_grambank"] | low
+
+
 def impute_grambank(langs: pd.DataFrame, gb: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict]:
     """Grambankにない対象言語のGrambank特徴を、WALSで似ている言語の多数決で推定する。"""
     wals = wals_table()
@@ -156,7 +170,7 @@ def impute_grambank(langs: pd.DataFrame, gb: pd.DataFrame) -> tuple[pd.DataFrame
     ref_gb = gb.reindex(gb_langs.set_index("glottocode").loc[gb_codes, "grambank_id"])
     ref_gb.index = gb_codes
     imputed, neighbors = {}, {}
-    for code in langs.loc[~langs["in_grambank"], "glottocode"]:
+    for code in langs.loc[needs_fill(langs), "glottocode"]:
         if code not in wals.index:
             continue
         x = wals.loc[code]
@@ -166,6 +180,7 @@ def impute_grambank(langs: pd.DataFrame, gb: pd.DataFrame) -> tuple[pd.DataFrame
         shared = both.sum(axis=1)
         diff = (both & (ref != x.to_numpy()[None, :])).sum(axis=1)
         dist = (diff / shared).where((shared >= MIN_SHARED_WALS) & (ref_family == family[code]))
+        dist = dist.drop(code, errors="ignore")  # 自分自身は除く
         nn = dist.dropna().nsmallest(WALS_K).index
         if len(nn) == 0:
             continue
@@ -180,19 +195,56 @@ def impute_grambank(langs: pd.DataFrame, gb: pd.DataFrame) -> tuple[pd.DataFrame
     return rows, pd.Series(neighbors, dtype=object), {"k": WALS_K}
 
 
-def grammar_distance(langs: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.Series]:
+def proxy_by_lexicon(langs: pd.DataFrame, lex: np.ndarray, has: np.ndarray) -> dict[str, str]:
+    """文法データがない言語ごとに、同語族でGrambankにあり語彙距離が最も近い言語を返す。"""
+    fam = langs["family_id"].to_numpy()
+    in_gb = langs["in_grambank"].to_numpy()
+    codes = langs["glottocode"].to_numpy()
+    proxies = {}
+    for i in np.where(~has)[0]:
+        cand = np.where(in_gb & (fam == fam[i]) & ~np.isnan(lex[i]))[0]
+        cand = cand[cand != i]
+        if len(cand):
+            proxies[codes[i]] = codes[cand[np.argmin(lex[i, cand])]]
+    return proxies
+
+
+def grammar_distance(langs: pd.DataFrame, lex: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
     gb = grambank_table()
     rows, neighbors, _ = impute_grambank(langs, gb)
     table = gb.reindex(langs["grambank_id"])
     table.index = langs["glottocode"].values
-    table.loc[rows.index, rows.columns] = rows
+    table = table.astype(object)
+    # 欠けている特徴だけを埋める（Grambankにない言語はすべて欠けているので全体が入る）
+    for code in rows.index:
+        table.loc[code] = table.loc[code].where(table.loc[code].notna(), rows.loc[code].reindex(table.columns))
+    imputed = langs["glottocode"].isin(rows.index).to_numpy()
+    fill = needs_fill(langs).to_numpy()
+    has = ~fill | imputed
+    original = table.copy()
+    proxies = proxy_by_lexicon(langs, lex, has)
+    for code, proxy in proxies.items():
+        table.loc[code] = table.loc[code].where(table.loc[code].notna(), original.loc[proxy])
+    proxied = langs["glottocode"].isin(list(proxies)).to_numpy()
+    has = has | proxied
     out, shared = mismatch_distance(table)
     out[shared < MIN_SHARED_FEATURES] = np.nan
-    has = langs["in_grambank"].to_numpy() | langs["glottocode"].isin(rows.index).to_numpy()
-    np.fill_diagonal(out, np.where(has, 0, np.nan))
-    imputed = langs["glottocode"].isin(rows.index).to_numpy()
-    source = np.where(np.isnan(out), -1, (imputed[:, None] | imputed[None, :]).astype(np.int8)).astype(np.int8)
-    return out, shared, source, neighbors
+    np.fill_diagonal(out, np.where(langs["in_grambank"].to_numpy() | has, 0, np.nan))
+    source = np.zeros(out.shape, dtype=np.int8)
+    source[imputed[:, None] | imputed[None, :]] = 1
+    source[proxied[:, None] | proxied[None, :]] = 2
+    source[np.isnan(out)] = -1
+    names = langs.set_index("glottocode")["name"]
+    report = pd.concat([
+        pd.DataFrame({"glottocode": neighbors.index, "method": "wals",
+                      "basis": [" ".join(v) for v in neighbors],
+                      "basis_names": [" / ".join(names.reindex(v).fillna("?")) for v in neighbors]}),
+        pd.DataFrame({"glottocode": list(proxies), "method": "lexical_proxy",
+                      "basis": list(proxies.values()),
+                      "basis_names": names.reindex(list(proxies.values())).values}),
+    ])
+    report.insert(1, "name", names.reindex(report["glottocode"]).values)
+    return out, shared, source, report
 
 
 def main() -> None:
@@ -201,15 +253,10 @@ def main() -> None:
     _, table = asjp_word_table(langs)
     lex, lex_shared = ldnd(table)
     print("語彙距離: 完了")
-    gram, gram_shared, gram_source, neighbors = grammar_distance(langs)
-    print(f"文法距離: 完了（WALSで推定 {len(neighbors)} 言語）")
-    names = langs.set_index("glottocode")["name"]
-    pd.DataFrame({
-        "glottocode": neighbors.index,
-        "name": names.reindex(neighbors.index).values,
-        "wals_neighbors": [" ".join(v) for v in neighbors],
-        "wals_neighbor_names": [" / ".join(names.reindex(v).fillna("?")) for v in neighbors],
-    }).to_csv(PROCESSED / "grammar_imputed.csv", index=False)
+    gram, gram_shared, gram_source, report = grammar_distance(langs, lex)
+    counts = report["method"].value_counts()
+    print(f"文法距離: 完了（WALSで推定 {counts.get('wals', 0)} 言語、語彙で代用 {counts.get('lexical_proxy', 0)} 言語）")
+    report.to_csv(PROCESSED / "grammar_imputed.csv", index=False)
     INTERIM.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         INTERIM / "distances.npz",
