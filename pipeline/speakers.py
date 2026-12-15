@@ -1,5 +1,9 @@
 """Wikidataから話者数（P1098）を取得し、Glottocode（P1394）で言語表に結び付ける。
 
+WikidataのGlottocodeは語族や上位グループのコードになっていることがある
+（例: ヘブライ語の項目が hebr1246）。その場合はISO 639-3（P220）から
+Glottologの言語レベルのコードを引いて結び付ける。
+
 出力:
 - data/raw/wikidata_speakers.csv  取得したままの値（1行=1つのP1098の値）
 - data/processed/speakers.csv     言語ごとに母語話者数・第二言語話者数を1行にまとめたもの
@@ -16,9 +20,11 @@ import requests
 from .config import PROCESSED, RAW, WIKIDATA_SPARQL
 
 QUERY = """
-SELECT ?item ?itemLabel ?glottocode ?speakers ?appliesTo ?pointInTime WHERE {
-  ?item wdt:P1394 ?glottocode ;
-        p:P1098 ?st .
+SELECT ?item ?itemLabel ?glottocode ?iso ?speakers ?appliesTo ?pointInTime WHERE {
+  ?item p:P1098 ?st .
+  { ?item wdt:P1394 ?glottocode . } UNION { ?item wdt:P220 ?iso . }
+  OPTIONAL { ?item wdt:P1394 ?glottocode . }
+  OPTIONAL { ?item wdt:P220 ?iso . }
   ?st ps:P1098 ?speakers .
   FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
   OPTIONAL { ?st pq:P518 ?appliesTo . }
@@ -48,8 +54,28 @@ def fetch() -> pd.DataFrame:
     return df
 
 
+def resolve_glottocodes(df: pd.DataFrame) -> pd.Series:
+    """Wikidataの項目を言語レベルのGlottocodeに寄せる。"""
+    g = pd.read_csv(RAW / "glottolog/cldf/languages.csv", low_memory=False)
+    level = g.set_index("ID")["Level"]
+    iso_to_code = g[g["Level"] == "language"].dropna(subset=["ISO639P3code"]).set_index("ISO639P3code")["ID"]
+    code = df.get("glottocode", pd.Series(index=df.index, dtype=object))
+    is_language = code.map(level) == "language"
+    by_iso = df.get("iso", pd.Series(index=df.index, dtype=object)).map(iso_to_code)
+    # 方言コードは親言語に寄せる
+    parent = code.map(g.set_index("ID")["Language_ID"])
+    is_dialect = code.map(level) == "dialect"
+    resolved = code.where(is_language)
+    resolved = resolved.fillna(by_iso)
+    resolved = resolved.fillna(parent.where(is_dialect))
+    return resolved
+
+
 def summarize(raw: pd.DataFrame) -> pd.DataFrame:
     df = raw.copy()
+    df["wikidata_glottocode"] = df.get("glottocode")
+    df["glottocode"] = resolve_glottocodes(df)
+    df = df[df["glottocode"].notna()]
     df["speakers"] = pd.to_numeric(df["speakers"], errors="coerce")
     applies = df.get("appliesTo", pd.Series(index=df.index, dtype=object))
     df["kind"] = "L1"
