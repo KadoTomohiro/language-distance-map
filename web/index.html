@@ -28,9 +28,9 @@ h1{font-weight:800;font-size:clamp(26px,3.9vw,44px);line-height:1.08;margin:28px
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;overflow:hidden}
 .seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 label.pick{display:flex;gap:8px;align-items:center;font-size:15px}
-label.pick input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);width:15em}
+label.pick select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);max-width:16em}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 @media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
 #chart{width:100%;height:min(72vh,680px);display:block;background:var(--panel);border-radius:14px;touch-action:none}
@@ -76,8 +76,7 @@ svg text{font-family:inherit}
     <div class="seg" role="group" aria-label="話者数">
       <button id="w-l1" aria-pressed="true">母語話者</button><button id="w-l12" aria-pressed="false">第二言語込み</button>
     </div>
-    <label class="pick">中心の言語 <input id="pick" list="langs" value="日本語" autocomplete="off"></label>
-    <datalist id="langs"></datalist>
+    <label class="pick">中心の言語 <select id="pick"></select></label>
   </div>
   <div class="stage">
     <div>
@@ -133,8 +132,11 @@ async function load() {
   nodes.forEach((d, i) => { d.i = i; byId.set(d.id, d); });
   meta.main.forEach((c, i) => mainIdx.set(c, i));
   for (const v of ["lexical", "grammar"]) dist[v] = Uint8Array.from(atob(D[v]), c => c.charCodeAt(0));
-  document.getElementById("langs").innerHTML = meta.main.map(c => byId.get(c)).sort((a, b) => (b.l1 || 0) - (a.l1 || 0))
-    .map(d => `<option value="${esc(label(d))}">`).join("");
+  // 話者数の多い順。話者数が分からない言語は最後に名前順
+  const opts = meta.main.map(c => byId.get(c)).sort((a, b) => (b.l1 || 0) - (a.l1 || 0) || label(a).localeCompare(label(b), "ja"));
+  const pick = document.getElementById("pick");
+  pick.innerHTML = opts.map(d => `<option value="${esc(d.id)}">${esc(label(d))}${d.l1 ? " · " + fmt(d.l1) : ""}</option>`).join("");
+  pick.value = S.center;
   figures();
   init();
 }
@@ -318,7 +320,7 @@ function hideTip() { tip.style.opacity = 0; }
 
 function setCenter(id) {
   if (!mainIdx.has(id)) return;
-  S.center = id; document.getElementById("pick").value = label(byId.get(id)); draw(true);
+  S.center = id; document.getElementById("pick").value = id; draw(true);
 }
 
 const GROUPS = {mode: [["m-map", "map"], ["m-radial", "radial"], ["m-scatter", "scatter"]], view: [["v-lexical", "lexical"], ["v-grammar", "grammar"]], w: [["w-l1", "l1"], ["w-l12", "l12"]]};
@@ -337,11 +339,7 @@ function bind() {
   }));
   group(GROUPS.mode, "mode"); group(GROUPS.view, "view"); group(GROUPS.w, "w");
   addEventListener("hashchange", () => { fromHash(); draw(true); });
-  document.getElementById("pick").addEventListener("change", e => {
-    const v = e.target.value.trim();
-    const d = meta.main.map(c => byId.get(c)).find(o => label(o) === v || o.name.toLowerCase() === v.toLowerCase());
-    if (d) setCenter(d.id);
-  });
+  document.getElementById("pick").addEventListener("change", e => setCenter(e.target.value));
   addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
 }
 
