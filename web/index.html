@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>言語距離と話者数のマップ</title>
-<meta name="claude:search" content="世界の約2,300言語を、語彙と文法の距離で配置し、円の大きさで母語話者数を示すインタラクティブな地図。全体マップ、1言語を中心にした放射図、言語の数で数えた平均距離と人の数で数えた平均距離の散布図を切り替えて見られる。言語類型論、言語の系統図、日本語の位置づけの可視化。">
+<meta name="claude:search" content="世界の約2,300言語を、語彙と文法の距離で配置し、円の大きさで母語話者数を示すインタラクティブな地図。全体マップ、1言語を中心にした放射図、1言語1票の平均距離と1人1票の平均距離の散布図を切り替えて見られる。言語類型論、言語の系統図、日本語の位置づけの可視化。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -62,14 +62,14 @@ svg text{font-family:inherit}
 <header>
   <div class="wrap">
     <h1>世界の言語の近さと、話す人の多さ</h1>
-    <p class="lede">世界の約2,300言語を、基礎語彙の似かたと文法の似かたで並べ、円の面積を話者数にした地図です。ある言語がほかの言語からどれだけ離れているかを、言語の数で数えた場合と、話す人の数で数えた場合で比べられます。下の数字と右の欄は、選んだ中心の言語について表示します。</p>
+    <p class="lede">世界の約2,300言語を、基礎語彙の似かたと文法の似かたで並べ、円の面積を話者数にした地図です。ある言語がほかの言語からどれだけ離れているかを、すべての言語を同じ重さで平均した場合（1言語1票）と、話者数で重み付けした場合（1人1票）で比べられます。下の数字と右の欄は、選んだ中心の言語について表示します。</p>
     <div class="figs" id="figs"></div>
   </div>
 </header>
 <main class="wrap">
   <div class="controls">
     <div class="seg" role="group" aria-label="表示">
-      <button id="m-map" aria-pressed="true">全体マップ</button><button id="m-radial" aria-pressed="false">中心言語から見る</button><button id="m-scatter" aria-pressed="false">数で比べる</button>
+      <button id="m-map" aria-pressed="true">全体マップ</button><button id="m-radial" aria-pressed="false">中心言語から見る</button><button id="m-scatter" aria-pressed="false">平均距離を比べる</button>
     </div>
     <div class="seg" role="group" aria-label="距離">
       <button id="v-lexical" aria-pressed="true">語彙</button><button id="v-grammar" aria-pressed="false">文法</button>
@@ -78,7 +78,7 @@ svg text{font-family:inherit}
       <button id="w-l1" aria-pressed="true">母語話者</button><button id="w-l12" aria-pressed="false">第二言語込み</button>
     </div>
     <div class="seg" role="group" aria-label="放射図の半径" id="rseg" hidden>
-      <button id="r-dist" aria-pressed="true">実際の距離</button><button id="r-langs" aria-pressed="false">近い順（言語数）</button><button id="r-people" aria-pressed="false">近い順（人数）</button>
+      <button id="r-dist" aria-pressed="true">実際の距離</button><button id="r-langs" aria-pressed="false">近い順（1言語1票）</button><button id="r-people" aria-pressed="false">近い順（1人1票）</button>
     </div>
     <label class="pick">中心の言語 <select id="pick"></select></label>
   </div>
@@ -91,18 +91,29 @@ svg text{font-family:inherit}
     <aside id="info"></aside>
   </div>
   <section class="notes">
-    <h2>どう読むか</h2>
+    <h2>2つの距離</h2>
     <ul>
-      <li><b>語彙距離</b>は、ASJPの基礎語彙40語の発音の違い（LDND）です。100前後は「偶然以上に似ていない」水準で、系統の違う言語どうしはほぼすべてここに集まり、これより近いのは同じ語族の言語にほぼ限られます。</li>
-      <li><b>文法距離</b>は、Grambankの約195の文法特徴のうち、値が違う特徴の割合（%）です。系統と関係なく、語順や格の仕組みが似ていれば近くなります。</li>
-      <li><b>全体マップ</b>は、近い言語どうしのまとまりを保つように並べた概観（t-SNE）です。まとまりの中の並びには意味がありますが、離れたまとまりどうしの間隔には意味がありません。正確な比較は「中心言語から見る」と「数で比べる」で行ってください。中心言語ビューでは、中心からの距離だけが正確で、角度は語族をまとめるためのものです。</li>
-      <li><b>人の数で数える</b>平均距離は、他の言語との距離を話者数で重み付けした平均です。話者数の大きな言語に近いほど小さくなります。</li>
+      <li><b>語彙の距離</b>：「私」「水」「目」など、どの言語にもある基礎的な40語の発音がどれだけ違うか（ASJPのLDND）。0なら同じ、100前後は「偶然以上には似ていない」水準です。系統の違う言語どうしはほぼすべて100前後になるので、これより近いのはほぼ同じ語族の言語だけです。</li>
+      <li><b>文法の距離</b>：語順、格の有無、主語を省けるかなど、約195の文法上の特徴のうち、何%が違うか（Grambank）。系統が違っても、仕組みが似ていれば近くなります。</li>
+    </ul>
+    <h2>2つの平均</h2>
+    <p>ある言語が「ほかの言語からどれだけ離れているか」を、2通りに平均します。</p>
+    <ul>
+      <li><b>全言語の平均距離（1言語1票）</b>：ほかの約2,300言語との距離を、どの言語も同じ重さで平均したもの。話者が数百人の言語も、9億人の北京官話も同じ1票です。世界にある言語の種類の中で、その言語がどれだけ変わっているかを表します。</li>
+      <li><b>話者数で重み付けした平均距離（1人1票）</b>：話者の多い言語ほど重く数えた平均。世界から1人を無作為に選んだとき、その人の言語が平均してどれだけ離れているか、と同じ意味です。話者の多い言語に近いほど小さくなります。</li>
+    </ul>
+    <p>たとえば、ある言語が小さな言語の多くとは遠く、大きな言語とは近ければ、1言語1票では遠く、1人1票では近く出ます。上の順位はどちらも「1位が最も遠い」で、メイン142言語の中での順位です。</p>
+    <h2>3つの表示</h2>
+    <ul>
+      <li><b>全体マップ</b>：似ている言語どうしが集まるように並べた見取り図（t-SNE）。まとまりの中の並びには意味がありますが、離れたまとまりどうしの間隔には意味がありません。</li>
+      <li><b>中心言語から見る</b>：選んだ言語を中心に置き、ほかの言語を距離に応じて外側に並べます。「実際の距離」では中心からの長さが距離そのもの、「近い順（1言語1票）」では近い順の順位、「近い順（1人1票）」ではその言語より近くに人類の何%がいるかを表します。角度は語族をまとめるためだけのもので、中心に近い語族ほど12時の位置から時計回りに並びます。</li>
+      <li><b>平均距離を比べる</b>：横軸が1言語1票の平均、縦軸が1人1票の平均。点線より上の言語は「人数で見ると遠い」、下の言語は「人数で見ると近い」言語です。</li>
     </ul>
     <h2>データの限界</h2>
     <ul>
-      <li>40語の基礎語彙には借用語が入らないため、漢語や英語からの借用による「実感としての近さ」は反映されません。</li>
+      <li>40語の基礎語彙には借用語が入らないため、漢語や英語などからの借用による「実感としての近さ」は反映されません。</li>
       <li>Grambankにないスペイン語・ドイツ語などは、同じ語族でWALSの特徴が近い言語から文法の特徴を推定しています。WALSにもない中国語・アラビア語などの変種は、語彙が最も近い同語族言語の文法で代用しています。どちらも円の縁を破線で示します。</li>
-      <li>話者数はWikidataの値で、出典によって大きくぶれます（特に第二言語話者）。値がない言語は小さな点で表示し、人の数で数えた平均には入りません。</li>
+      <li>話者数はWikidataの値で、出典によって大きくぶれます（特に第二言語話者）。値がない言語は小さな点で表示し、1人1票の平均には入りません。</li>
     </ul>
     <h2>出典</h2>
     <p id="sources">ASJP v21.1（CC BY 4.0）、Grambank v1.0.3（CC BY 4.0）、WALS（CC BY 4.0）、Glottolog v5.4（CC BY 4.0）、Wikidata（CC0）。コードと再現手順は <a href="https://github.com/KadoTomohiro/language-distance-map">GitHub</a> にあります。</p>
@@ -153,12 +164,12 @@ function rankOf(code, key) {
 function figures() {
   const n = meta.main.length, c = S.center, nm = label(byId.get(c));
   const items = [
-    [rankOf(c, d => d.mean.lexical), "語彙・言語の数で数えた遠さ"],
-    [rankOf(c, d => d.wmean.lexical.l1), "語彙・人の数で数えた遠さ"],
-    [rankOf(c, d => d.mean.grammar), "文法・言語の数で数えた遠さ"],
-    [rankOf(c, d => d.wmean.grammar.l1), "文法・人の数で数えた遠さ"],
+    [rankOf(c, d => d.mean.lexical), "語彙・全言語の平均距離（1言語1票）"],
+    [rankOf(c, d => d.wmean.lexical.l1), "語彙・話者数で重み付けした平均距離（1人1票）"],
+    [rankOf(c, d => d.mean.grammar), "文法・全言語の平均距離（1言語1票）"],
+    [rankOf(c, d => d.wmean.grammar.l1), "文法・話者数で重み付けした平均距離（1人1票）"],
   ];
-  document.getElementById("figs").innerHTML = items.map(([r, t]) => `<div class="fig"><b>${r}位 <small style="font-size:15px;font-weight:600;color:var(--ink2)">/ ${n}</small></b><span>${esc(nm)}の${t}（1位が最も遠い）</span></div>`).join("");
+  document.getElementById("figs").innerHTML = items.map(([r, t]) => `<div class="fig"><b>${r}位 <small style="font-size:15px;font-weight:600;color:var(--ink2)">/ ${n}</small></b><span>${esc(nm)}・${t}の順位（1位が最も遠い）</span></div>`).join("");
 }
 
 let gBg, gMain, gLab, gAxes, gRings, W = 0, H = 0, ZT = d3.zoomIdentity, lastP = null;
@@ -302,8 +313,8 @@ function scatterAxes(P) {
   gAxes.append("rect").attr("x", 0).attr("y", 0).attr("width", 60).attr("height", H).attr("fill", "var(--panel)");
   gAxes.append("g").attr("transform", `translate(0,${H - 50})`).call(d3.axisBottom(x).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
   gAxes.append("g").attr("transform", "translate(60,0)").call(d3.axisLeft(y).ticks(6)).call(g => g.selectAll("text").attr("fill", ink2)).call(g => g.selectAll("line,path").attr("stroke", rule));
-  gAxes.append("text").attr("x", W - 20).attr("y", H - 14).attr("text-anchor", "end").attr("font-size", 12).attr("fill", ink2).text("言語の数で数えた平均距離 →");
-  gAxes.append("text").attr("x", 66).attr("y", 14).attr("font-size", 12).attr("fill", ink2).text(`↑ 人の数で数えた平均距離（${S.w === "l1" ? "母語話者" : "第二言語込み"}）`);
+  gAxes.append("text").attr("x", W - 20).attr("y", H - 14).attr("text-anchor", "end").attr("font-size", 12).attr("fill", ink2).text("全言語の平均距離（1言語1票） →");
+  gAxes.append("text").attr("x", 66).attr("y", 14).attr("font-size", 12).attr("fill", ink2).text(`↑ 話者数で重み付けした平均距離（1人1票、${S.w === "l1" ? "母語話者" : "第二言語込み"}）`);
 }
 
 function axes(P, animate) {
@@ -347,11 +358,11 @@ function axes(P, animate) {
   const cap = {
     map: `全体マップ（${VIEW_JA[S.view]}）。近い言語のまとまりを保つ配置で、離れたまとまりどうしの間隔には意味がない（近傍の保たれ具合 ${meta.trust[S.view]}）。ホイールやピンチで拡大できます。`,
     radial: `${label(byId.get(S.center))}から見た${VIEW_JA[S.view]}距離。` + {
-      dist: "中心からの距離は実際の距離そのもの。",
-      langs: "中心からの距離は近い順の順位（言語の数で数える）。半分の円の内側に、近い方から半分の言語が入る。",
-      people: `中心からの距離は、その言語より近くにいる人の割合（人の数で数える、${S.w === "l1" ? "母語話者" : "第二言語込み"}）。`,
+      dist: "中心からの長さは実際の距離そのもの。",
+      langs: "中心からの長さは近い順の順位（1言語1票）。50%の輪の内側に、近い方から半分の言語が入る。",
+      people: `中心からの長さは、その言語より近くに人類の何%がいるか（1人1票、${S.w === "l1" ? "母語話者" : "第二言語込み"}）。`,
     }[S.rmode] + "角度は語族ごとのまとまりで、中心に近い語族ほど12時の位置から時計回りに並ぶ。",
-    scatter: `点線より上は人の数で数えると遠く、下は近い言語。${VIEW_JA[S.view]}距離、メイン${meta.main.length}言語。`,
+    scatter: `点線より上は人数で見ると遠く（1人1票の平均が1言語1票より大きい）、下は人数で見ると近い言語。${VIEW_JA[S.view]}距離、メイン${meta.main.length}言語。`,
   }[S.mode];
   document.getElementById("caption").textContent = cap;
 }
@@ -379,8 +390,8 @@ function info(P) {
     <dl>
       <dt>母語話者</dt><dd>${fmt(d.l1)}</dd>
       <dt>第二言語込み</dt><dd>${fmt(d.l12)}</dd>
-      <dt>${VIEW_JA[S.view]}・言語の数で</dt><dd>${d.mean[S.view] ?? "—"}（${rankOf(d.id, o => o.mean[S.view])}位）</dd>
-      <dt>${VIEW_JA[S.view]}・人の数で</dt><dd>${d.wmean[S.view][S.w] ?? "—"}（${rankOf(d.id, o => o.wmean[S.view][S.w])}位）</dd>
+      <dt>${VIEW_JA[S.view]}・1言語1票の平均</dt><dd>${d.mean[S.view] ?? "—"}（${rankOf(d.id, o => o.mean[S.view])}位）</dd>
+      <dt>${VIEW_JA[S.view]}・1人1票の平均</dt><dd>${d.wmean[S.view][S.w] ?? "—"}（${rankOf(d.id, o => o.wmean[S.view][S.w])}位）</dd>
       ${S.view === "grammar" ? `<dt>文法データ</dt><dd style="font-weight:400">${esc(g)}</dd>` : ""}
     </dl>
     <p class="sub" style="margin-top:4px">${VIEW_JA[S.view]}が近いメイン言語</p>
