@@ -61,8 +61,8 @@ svg text{font-family:inherit}
 <body>
 <header>
   <div class="wrap">
-    <h1>日本語は、語彙では孤立し、文法では世界の真ん中にいる</h1>
-    <p class="lede">世界の約2,300言語を、基礎語彙の似かたと文法の似かたで並べ、円の面積を母語話者数にした地図です。言語の数で数えた距離と、人の数で数えた距離を比べると、「日本語は特別か」という問いに二つの答えが出ます。</p>
+    <h1>世界の言語の近さと、話す人の多さ</h1>
+    <p class="lede">世界の約2,300言語を、基礎語彙の似かたと文法の似かたで並べ、円の面積を話者数にした地図です。ある言語がほかの言語からどれだけ離れているかを、言語の数で数えた場合と、話す人の数で数えた場合で比べられます。下の数字と右の欄は、選んだ中心の言語について表示します。</p>
     <div class="figs" id="figs"></div>
   </div>
 </header>
@@ -93,7 +93,7 @@ svg text{font-family:inherit}
   <section class="notes">
     <h2>どう読むか</h2>
     <ul>
-      <li><b>語彙距離</b>は、ASJPの基礎語彙40語の発音の違い（LDND）です。100前後は「偶然以上に似ていない」水準で、系統の違う言語どうしはほぼすべてここに集まります。日本語に近いのは琉球諸語だけです。</li>
+      <li><b>語彙距離</b>は、ASJPの基礎語彙40語の発音の違い（LDND）です。100前後は「偶然以上に似ていない」水準で、系統の違う言語どうしはほぼすべてここに集まり、これより近いのは同じ語族の言語にほぼ限られます。</li>
       <li><b>文法距離</b>は、Grambankの約195の文法特徴のうち、値が違う特徴の割合（%）です。系統と関係なく、語順や格の仕組みが似ていれば近くなります。</li>
       <li><b>全体マップ</b>は、近い言語どうしのまとまりを保つように並べた概観（t-SNE）です。まとまりの中の並びには意味がありますが、離れたまとまりどうしの間隔には意味がありません。正確な比較は「中心言語から見る」と「数で比べる」で行ってください。中心言語ビューでは、中心からの距離だけが正確で、角度は語族をまとめるためのものです。</li>
       <li><b>人の数で数える</b>平均距離は、他の言語との距離を話者数で重み付けした平均です。話者数の大きな言語に近いほど小さくなります。</li>
@@ -151,14 +151,14 @@ function rankOf(code, key) {
 }
 
 function figures() {
-  const n = meta.main.length, c = "nucl1643";
+  const n = meta.main.length, c = S.center, nm = label(byId.get(c));
   const items = [
     [rankOf(c, d => d.mean.lexical), "語彙・言語の数で数えた遠さ"],
     [rankOf(c, d => d.wmean.lexical.l1), "語彙・人の数で数えた遠さ"],
     [rankOf(c, d => d.mean.grammar), "文法・言語の数で数えた遠さ"],
     [rankOf(c, d => d.wmean.grammar.l1), "文法・人の数で数えた遠さ"],
   ];
-  document.getElementById("figs").innerHTML = items.map(([r, t]) => `<div class="fig"><b>${r}位 <small style="font-size:15px;font-weight:600;color:var(--ink2)">/ ${n}</small></b><span>日本語の${t}（1位が最も遠い）</span></div>`).join("");
+  document.getElementById("figs").innerHTML = items.map(([r, t]) => `<div class="fig"><b>${r}位 <small style="font-size:15px;font-weight:600;color:var(--ink2)">/ ${n}</small></b><span>${esc(nm)}の${t}（1位が最も遠い）</span></div>`).join("");
 }
 
 let gBg, gMain, gLab, gAxes, gRings, W = 0, H = 0, ZT = d3.zoomIdentity, lastP = null;
@@ -288,6 +288,7 @@ function draw(animate = true) {
     .attr("font-weight", d => d.id === S.center ? 800 : 400)
     .text(label).attr("x", d => P.pos.get(d.id)[0] + (d[S.w] ? rs(d[S.w]) : 3) + 3).attr("y", d => P.pos.get(d.id)[1] + 4);
   axes(P, animate);
+  figures();
   info(P);
   legend();
 }
